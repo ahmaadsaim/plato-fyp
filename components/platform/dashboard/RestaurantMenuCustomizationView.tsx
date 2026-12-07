@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useTransition } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Utensils,
   Plus,
@@ -11,7 +11,6 @@ import {
   ExternalLink,
   Store,
   Sparkles,
-  Save,
   Tag,
   Eye,
   EyeOff,
@@ -29,6 +28,9 @@ interface RestaurantMenuCustomizationViewProps {
   onSelectTenant: (tenant: Tenant) => void;
   platformDomain: string;
   platformProtocol: string;
+  /** A dish to open in the editor once the menu has loaded; `nonce` changes on every request. */
+  editRequest?: { itemId: string; nonce: number } | null;
+  onEditRequestHandled?: () => void;
 }
 
 export function RestaurantMenuCustomizationView({
@@ -37,6 +39,8 @@ export function RestaurantMenuCustomizationView({
   onSelectTenant,
   platformDomain,
   platformProtocol,
+  editRequest,
+  onEditRequestHandled,
 }: RestaurantMenuCustomizationViewProps) {
   const [categories, setCategories] = useState<string[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
@@ -66,10 +70,10 @@ export function RestaurantMenuCustomizationView({
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
 
-  const [isSaving, startTransition] = useTransition();
+  const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
-  // Saving stays disabled until the stored menu has loaded, so it can never be overwritten blind.
+  // Editing stays disabled until the stored menu has loaded, so it can never be overwritten blind.
   useEffect(() => {
     getStoreMenuAction(tenant.slug).then((menu) => {
       if (!menu) {
@@ -84,40 +88,47 @@ export function RestaurantMenuCustomizationView({
     });
   }, [tenant.slug]);
 
-  // Handle Save
-  const handleSaveMenu = () => {
+  // Every change is written straight to the database, which is what the website reads.
+  // The screen only changes once the save has succeeded.
+  const persist = async (nextItems: MenuItem[], nextCategories = categories) => {
     setError(null);
-    startTransition(async () => {
-      const result = await saveStoreMenuAction(tenant.slug, { items, categories });
+    setSaveSuccess(false);
+    setIsSaving(true);
+    try {
+      const result = await saveStoreMenuAction(tenant.slug, { items: nextItems, categories: nextCategories });
       if (!result.success) {
         setError(result.error);
-        return;
+        return false;
       }
       setItems(result.items);
+      setCategories(nextCategories);
       setIsSample(false);
       setSaveSuccess(true);
-      setTimeout(() => setSaveSuccess(false), 3000);
-    });
+      return true;
+    } catch {
+      setError("Could not reach the server, so your change was not saved. Try again.");
+      return false;
+    } finally {
+      setIsSaving(false);
+    }
   };
+  const busy = !loaded || isSaving;
 
   // Toggle item availability
   const handleToggleAvailability = (id: string) => {
-    setItems((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, isAvailable: !item.isAvailable } : item
-      )
-    );
+    persist(items.map((item) => (item.id === id ? { ...item, isAvailable: item.isAvailable === false } : item)));
   };
 
   // Delete item
   const handleDeleteItem = (id: string) => {
     if (confirm("Are you sure you want to delete this menu item?")) {
-      setItems((prev) => prev.filter((item) => item.id !== id));
+      persist(items.filter((item) => item.id !== id));
     }
   };
 
   // Open modal for Create or Edit
   const openItemModal = (item?: MenuItem) => {
+    setError(null);
     if (item) {
       setEditingItem(item);
       setItemName(item.name);
@@ -146,9 +157,23 @@ export function RestaurantMenuCustomizationView({
     setIsModalOpen(true);
   };
 
+  // Adjusted during render (not in an effect) so the editor appears with the menu.
+  const [openedRequest, setOpenedRequest] = useState(0);
+  if (loaded && editRequest && editRequest.nonce !== openedRequest) {
+    setOpenedRequest(editRequest.nonce);
+    const requested = items.find((item) => item.id === editRequest.itemId);
+    if (requested) openItemModal(requested);
+  }
+
+  const closeItemModal = () => {
+    setIsModalOpen(false);
+    onEditRequestHandled?.();
+  };
+
   // Save Item (Create or Update)
-  const handleItemSubmit = (e: React.FormEvent) => {
+  const handleItemSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     const priceNum = parseFloat(itemPrice) || 0;
     const dietaryArr = itemDietary
       .split(",")
@@ -159,49 +184,32 @@ export function RestaurantMenuCustomizationView({
       discountValue: itemDiscountType ? parseFloat(itemDiscountValue) || 0 : undefined,
     };
 
-    if (editingItem) {
-      setItems((prev) =>
-        prev.map((item) =>
-          item.id === editingItem.id
-            ? {
-                ...item,
-                name: itemName,
-                category: itemCategory,
-                price: priceNum,
-                description: itemDesc,
-                image: itemImage,
-                badge: itemBadge || undefined,
-                dietary: dietaryArr.length > 0 ? dietaryArr : undefined,
-                isAvailable: itemAvailable,
-                ...discount,
-              }
-            : item
-        )
-      );
-    } else {
-      const newItem: MenuItem = {
-        id: "prod-" + Date.now(),
-        name: itemName,
-        category: itemCategory,
-        price: priceNum,
-        description: itemDesc,
-        image: itemImage,
-        badge: itemBadge || undefined,
-        dietary: dietaryArr.length > 0 ? dietaryArr : undefined,
-        isAvailable: itemAvailable,
-        ...discount,
-      };
-      setItems((prev) => [newItem, ...prev]);
-    }
-    setIsModalOpen(false);
+    const fields = {
+      name: itemName,
+      category: itemCategory,
+      price: priceNum,
+      description: itemDesc,
+      image: itemImage,
+      badge: itemBadge || undefined,
+      dietary: dietaryArr.length > 0 ? dietaryArr : undefined,
+      isAvailable: itemAvailable,
+      ...discount,
+    };
+    const saved = await persist(
+      editingItem
+        ? items.map((item) => (item.id === editingItem.id ? { ...item, ...fields } : item))
+        : [{ id: "prod-" + Date.now(), ...fields }, ...items]
+    );
+    // On failure the editor stays open, showing why.
+    if (saved) closeItemModal();
   };
 
   // Add category
-  const handleAddCategory = (e: React.FormEvent) => {
+  const handleAddCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     const cat = newCategoryName.trim();
-    if (cat && !categories.includes(cat)) {
-      setCategories((prev) => [...prev, cat]);
+    if (busy || !cat || categories.includes(cat)) return;
+    if (await persist(items, [...categories, cat])) {
       setSelectedCategory(cat);
       setNewCategoryName("");
       setIsCategoryModalOpen(false);
@@ -271,26 +279,16 @@ export function RestaurantMenuCustomizationView({
             <ExternalLink className="w-3.5 h-3.5 text-lime-700" />
           </a>
 
-          <button
-            type="button"
-            onClick={handleSaveMenu}
-            disabled={isSaving || !loaded}
-            className="px-4 py-1.5 rounded-lg bg-lime-500 hover:bg-lime-400 text-black font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
-          >
+          <span role="status" className="flex items-center gap-1.5 text-xs font-semibold text-zinc-500">
             {isSaving ? (
-              <span>Saving...</span>
+              "Saving…"
             ) : saveSuccess ? (
               <>
-                <Check className="w-3.5 h-3.5" />
-                <span>Saved!</span>
+                <Check className="w-3.5 h-3.5 text-lime-700" />
+                Saved to your website
               </>
-            ) : (
-              <>
-                <Save className="w-3.5 h-3.5" />
-                <span>Save Changes</span>
-              </>
-            )}
-          </button>
+            ) : null}
+          </span>
         </div>
       </div>
 
@@ -301,7 +299,7 @@ export function RestaurantMenuCustomizationView({
       )}
       {isSample && (
         <div className="p-3 text-xs rounded-lg bg-amber-50 border border-amber-200 text-amber-800">
-          These are sample dishes, shown on your storefront for now. Edit or delete them, then press Save Changes to publish your own menu.
+          These are sample dishes, shown on your website for now. Your first change saves this list as your own menu, so delete the ones you do not sell.
         </div>
       )}
 
@@ -363,6 +361,7 @@ export function RestaurantMenuCustomizationView({
             <button
               type="button"
               onClick={() => setIsCategoryModalOpen(true)}
+              disabled={busy}
               className="px-3 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-700 transition-colors flex items-center gap-1.5 shadow-2xs cursor-pointer"
             >
               <Tag className="w-3.5 h-3.5 text-zinc-500" />
@@ -372,6 +371,7 @@ export function RestaurantMenuCustomizationView({
             <button
               type="button"
               onClick={() => openItemModal()}
+              disabled={busy}
               className="px-3.5 py-1.5 rounded-lg bg-lime-500 hover:bg-lime-400 text-black font-bold text-xs transition-colors flex items-center gap-1.5 shadow-xs cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -431,6 +431,7 @@ export function RestaurantMenuCustomizationView({
           <button
             type="button"
             onClick={() => openItemModal()}
+            disabled={busy}
             className="px-3.5 py-1.5 rounded-lg bg-lime-500 hover:bg-lime-400 text-black font-bold text-xs transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -516,6 +517,7 @@ export function RestaurantMenuCustomizationView({
                   <button
                     type="button"
                     onClick={() => handleToggleAvailability(item.id)}
+                    disabled={busy}
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-semibold transition-colors cursor-pointer ${
                       isAvail
                         ? "bg-lime-50 text-lime-800 border border-lime-200 hover:bg-lime-100"
@@ -539,6 +541,7 @@ export function RestaurantMenuCustomizationView({
                     <button
                       type="button"
                       onClick={() => openItemModal(item)}
+                      disabled={busy}
                       title="Edit dish"
                       className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-600 hover:text-zinc-900 transition-colors cursor-pointer"
                     >
@@ -547,6 +550,7 @@ export function RestaurantMenuCustomizationView({
                     <button
                       type="button"
                       onClick={() => handleDeleteItem(item.id)}
+                      disabled={busy}
                       title="Delete dish"
                       className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-red-50 text-zinc-400 hover:text-red-600 transition-colors cursor-pointer"
                     >
@@ -573,7 +577,7 @@ export function RestaurantMenuCustomizationView({
               </div>
               <button
                 type="button"
-                onClick={() => setIsModalOpen(false)}
+                onClick={closeItemModal}
                 className="text-zinc-400 hover:text-zinc-700 text-xs cursor-pointer"
               >
                 ✕
@@ -735,19 +739,24 @@ export function RestaurantMenuCustomizationView({
                 </label>
               </div>
 
+              {error && (
+                <p role="alert" className="text-xs text-red-700">{error}</p>
+              )}
+
               <div className="flex justify-end gap-2 pt-3 border-t border-zinc-100">
                 <button
                   type="button"
-                  onClick={() => setIsModalOpen(false)}
+                  onClick={closeItemModal}
                   className="px-3 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-lg bg-lime-500 hover:bg-lime-400 text-black font-bold text-xs transition-colors cursor-pointer shadow-xs"
+                  disabled={isSaving}
+                  className="px-4 py-1.5 rounded-lg bg-lime-500 hover:bg-lime-400 text-black font-bold text-xs transition-colors cursor-pointer shadow-xs disabled:opacity-50"
                 >
-                  {editingItem ? "Update Dish" : "Add Dish"}
+                  {isSaving ? "Saving…" : editingItem ? "Update Dish" : "Add Dish"}
                 </button>
               </div>
             </form>
@@ -786,6 +795,10 @@ export function RestaurantMenuCustomizationView({
                 />
               </div>
 
+              {error && (
+                <p role="alert" className="text-xs text-red-700">{error}</p>
+              )}
+
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
@@ -796,9 +809,10 @@ export function RestaurantMenuCustomizationView({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-lg bg-lime-500 hover:bg-lime-400 text-black font-bold text-xs transition-colors cursor-pointer shadow-xs"
+                  disabled={isSaving}
+                  className="px-4 py-1.5 rounded-lg bg-lime-500 hover:bg-lime-400 text-black font-bold text-xs transition-colors cursor-pointer shadow-xs disabled:opacity-50"
                 >
-                  Create Category
+                  {isSaving ? "Saving…" : "Create Category"}
                 </button>
               </div>
             </form>

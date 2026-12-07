@@ -191,7 +191,11 @@ export async function saveStoreMenuAction(slug: string, menu: StoreMenu) {
 
     // Send back the stored rows so new dishes pick up their database IDs.
     const saved = await getStoreMenu(tenant.id);
-    return { success: true as const, items: saved?.items ?? [] };
+    // Never answer with an empty list: the next change would save it over the real menu.
+    if (!saved) {
+      return { success: false as const, error: "Saved, but the menu could not be reloaded. Refresh the page." };
+    }
+    return { success: true as const, items: saved.items };
   } catch (err) {
     if (err instanceof StoreValidationError) {
       return { success: false as const, error: err.message };
