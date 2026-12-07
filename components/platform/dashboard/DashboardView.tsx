@@ -33,6 +33,7 @@ import { RestaurantThemeCustomizationView } from "./RestaurantThemeCustomization
 import { RestaurantDetailsView } from "./RestaurantDetailsView";
 import { DeleteRestaurantModal } from "./DeleteRestaurantModal";
 import { ThemePicker } from "./ThemePicker";
+import { PlatoWordmark } from "@/components/ui/PlatoWordmark";
 import type { ThemeSummary } from "@/lib/theme/types";
 
 export type DashboardTab =
@@ -174,12 +175,7 @@ export function DashboardView({
             onClick={() => setActiveTab("home")}
             className="flex items-center gap-2 pr-2 cursor-pointer"
           >
-            <div className="w-7 h-7 rounded-lg bg-lime-500 text-black flex items-center justify-center font-black text-sm shadow-2xs">
-              P
-            </div>
-            <span className="font-extrabold text-sm tracking-tight text-zinc-900 hidden sm:inline">
-              PLATO
-            </span>
+            <PlatoWordmark className="h-8 w-auto text-lime-500" />
           </button>
 
           <div className="hidden sm:block h-5 w-[1px] bg-zinc-200" />
