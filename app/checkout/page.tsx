@@ -1,6 +1,7 @@
 import React from "react";
 import { resolveTenant } from "@/lib/tenant";
 import { getStoreConfigForTenant } from "@/lib/store-config";
+import { getStorefrontData } from "@/storefront/data/storefrontData";
 import CheckoutClient from "@/components/tenant/CheckoutClient";
 
 export const dynamic = "force-dynamic";
@@ -17,9 +18,10 @@ export default async function CheckoutPage(props: CheckoutPageProps) {
     tenant = await resolveTenant(searchParams.tenant);
   }
 
-  const slug = tenant?.slug || "holy-buns";
-  const name = tenant?.name || "Holy Buns";
-  const config = await getStoreConfigForTenant(slug, name);
+  // Same data as the storefront, so currency, delivery fee and contact details match.
+  const config = tenant
+    ? (await getStorefrontData(tenant.id, tenant.slug, tenant.name, tenant.theme_id)).storeConfig
+    : await getStoreConfigForTenant("holy-buns", "Holy Buns");
 
   return <CheckoutClient initialConfig={config} />;
 }

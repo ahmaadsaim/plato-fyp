@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import dotenv from "dotenv";
 import { Client } from "pg";
+import { seedThemes } from "./seed-themes.mjs";
 
 dotenv.config({ path: [".env.local", ".env"] });
 
@@ -20,7 +21,8 @@ const client = new Client({ connectionString });
 try {
   await client.connect();
   await client.query(schemaSql);
-  console.log("Database migration complete: lib/schema.sql applied successfully.");
+  const themeCount = await seedThemes(client);
+  console.log(`Database migration complete: lib/schema.sql applied, ${themeCount} themes seeded.`);
 } catch (error) {
   console.error("Migration failed:", error);
   process.exitCode = 1;

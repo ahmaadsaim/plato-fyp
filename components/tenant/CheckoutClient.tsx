@@ -156,6 +156,7 @@ function CheckoutPageContent() {
                 alt={metadata.name}
                 width={36}
                 height={36}
+                unoptimized
                 className="rounded-lg object-contain"
               />
             ) : (

@@ -32,6 +32,8 @@ import { RestaurantMenuCustomizationView } from "./RestaurantMenuCustomizationVi
 import { RestaurantThemeCustomizationView } from "./RestaurantThemeCustomizationView";
 import { RestaurantDetailsView } from "./RestaurantDetailsView";
 import { DeleteRestaurantModal } from "./DeleteRestaurantModal";
+import { ThemePicker } from "./ThemePicker";
+import type { ThemeSummary } from "@/lib/theme/types";
 
 export type DashboardTab =
   | "home"
@@ -44,6 +46,7 @@ export type DashboardTab =
 interface DashboardViewProps {
   user: User;
   initialTenants: Tenant[];
+  themes: ThemeSummary[];
   platformDomain: string;
   platformProtocol: "http" | "https";
 }
@@ -51,6 +54,7 @@ interface DashboardViewProps {
 export function DashboardView({
   user,
   initialTenants,
+  themes,
   platformDomain,
   platformProtocol,
 }: DashboardViewProps) {
@@ -617,6 +621,7 @@ export function DashboardView({
 
               {/* Sole Primary Feature: New Restaurant Onboarding */}
               <NewRestaurantOnboarding
+                themes={themes}
                 onTenantCreated={handleTenantCreatedFromGuide}
                 onNavigateToTab={handleSelectRestaurantTab}
                 platformDomain={platformDomain}
@@ -673,6 +678,7 @@ export function DashboardView({
             <>
               {selectedTenant ? (
                 <RestaurantMenuCustomizationView
+                  key={selectedTenant.id}
                   tenant={selectedTenant}
                   allTenants={tenants}
                   onSelectTenant={(t) => setSelectedTenant(t)}
@@ -701,6 +707,8 @@ export function DashboardView({
             <>
               {selectedTenant ? (
                 <RestaurantThemeCustomizationView
+                  key={selectedTenant.id}
+                  themes={themes}
                   tenant={selectedTenant}
                   platformDomain={platformDomain}
                   platformProtocol={platformProtocol}
@@ -798,23 +806,8 @@ export function DashboardView({
               </div>
 
               <div>
-                <label htmlFor="modal-tenant-theme" className="block text-xs font-medium text-zinc-700 mb-1.5">
-                  Theme / Template
-                </label>
-                <select
-                  id="modal-tenant-theme"
-                  value={newTenantThemeId}
-                  onChange={(e) => setNewTenantThemeId(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-zinc-300 text-zinc-900 text-xs focus:outline-none focus:border-lime-500 transition-colors"
-                >
-                  <option value="modern">Modern</option>
-                  <option value="burger-craft">Burger Craft</option>
-                  <option value="pizza-artisan">Pizza Artisan</option>
-                  <option value="plato-lime">Plato Lime</option>
-                  <option value="dark-modern">Dark Modern</option>
-                  <option value="warm-bistro">Warm Bistro</option>
-                  <option value="terracotta">Terracotta</option>
-                </select>
+                <span className="block text-xs font-medium text-zinc-700 mb-1.5">Theme / Template</span>
+                <ThemePicker themes={themes} value={newTenantThemeId} onChange={setNewTenantThemeId} />
               </div>
 
               {nameInput.trim() && (

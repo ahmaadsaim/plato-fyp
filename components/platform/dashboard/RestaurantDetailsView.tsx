@@ -35,11 +35,14 @@ export function RestaurantDetailsView({
   onRequestDelete,
 }: RestaurantDetailsViewProps) {
   const [name, setName] = useState(tenant.name);
-  const [cuisine, setCuisine] = useState("Artisanal Pizza & Italian");
-  const [phone, setPhone] = useState("+1 (555) 234-5678");
-  const [address, setAddress] = useState("104 Culinary Blvd, Suite A");
-  const [hours, setHours] = useState("Mon - Sun: 11:00 AM - 10:00 PM");
-  const [currency, setCurrency] = useState("$ USD");
+  const [cuisine, setCuisine] = useState("");
+  const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
+  const [hours, setHours] = useState("");
+  const [currency, setCurrency] = useState("Rs. PKR");
+  const [deliveryFee, setDeliveryFee] = useState("0");
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const [isPending, startTransition] = useTransition();
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -55,21 +58,33 @@ export function RestaurantDetailsView({
         if (res.data.address) setAddress(res.data.address);
         if (res.data.hours) setHours(res.data.hours);
         if (res.data.currency) setCurrency(res.data.currency);
+        setDeliveryFee(String(res.data.deliveryFee ?? 0));
+        setLoaded(true);
+      } else {
+        setError("Could not load these details. Reload the page to try again.");
       }
     });
   }, [tenant?.slug]);
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    // Never save over details that have not loaded yet.
+    if (!loaded) return;
+    setError(null);
     startTransition(async () => {
-      await saveTenantCustomizationAction(tenant.slug, {
+      const result = await saveTenantCustomizationAction(tenant.slug, {
         name,
         cuisine,
         phone,
         address,
         hours,
         currency,
+        deliveryFee: parseFloat(deliveryFee) || 0,
       });
+      if (!result.success) {
+        setError(result.error ?? "Failed to save details.");
+        return;
+      }
       if (onUpdateTenantName) onUpdateTenantName(name);
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 3000);
@@ -114,7 +129,7 @@ export function RestaurantDetailsView({
           <button
             type="button"
             onClick={handleSave}
-            disabled={isPending}
+            disabled={isPending || !loaded}
             className="px-4 py-1.5 rounded-lg bg-lime-500 hover:bg-lime-400 text-black font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
           >
             {isPending ? (
@@ -133,6 +148,12 @@ export function RestaurantDetailsView({
           </button>
         </div>
       </div>
+
+      {error && (
+        <div role="alert" className="p-3 text-xs rounded-lg bg-red-50 border border-red-200 text-red-700">
+          {error}
+        </div>
+      )}
 
       <form onSubmit={handleSave} className="space-y-5">
         {/* Core Identity */}
@@ -245,6 +266,21 @@ export function RestaurantDetailsView({
                 className="w-full px-3.5 py-2 rounded-lg bg-zinc-50 border border-zinc-200 text-xs text-zinc-900 focus:outline-none focus:border-lime-500 focus:bg-white transition-colors"
               />
             </div>
+          </div>
+
+          <div>
+            <label htmlFor="delivery-fee" className="block text-xs font-medium text-zinc-700 mb-1.5">
+              Delivery Fee (0 = free)
+            </label>
+            <input
+              id="delivery-fee"
+              type="number"
+              step="0.01"
+              min="0"
+              value={deliveryFee}
+              onChange={(e) => setDeliveryFee(e.target.value)}
+              className="w-full px-3.5 py-2 rounded-lg bg-zinc-50 border border-zinc-200 text-xs text-zinc-900 focus:outline-none focus:border-lime-500 focus:bg-white transition-colors"
+            />
           </div>
 
           <div>
