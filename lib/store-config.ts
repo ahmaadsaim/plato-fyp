@@ -2,6 +2,7 @@ import type { StoreConfig } from "@/storefront/types/store";
 import { sampleStores } from "@/storefront/config/sampleStores";
 import defaultStoreJson from "@/storefront/config/default-store.json";
 import { query } from "@/lib/db";
+import { getStoreProfile, saveStoreDetails } from "@/lib/store/repository";
 import {
   getTenantBySlug,
   getTenantThemeOverride,
@@ -36,8 +37,7 @@ export interface TenantCustomization {
   themeSource?: string;
   tokensOverride?: Record<string, unknown>;
   layoutOverride?: Record<string, unknown>;
-  menuProducts?: import('@/storefront/types/store').Product[];
-  menuCategories?: import('@/storefront/types/store').Category[];
+  deliveryFee?: number;
   updatedAt?: string;
 }
 
@@ -98,6 +98,7 @@ export async function getTenantCustomization(slug: string): Promise<TenantCustom
     if (!tenant) return null;
 
     const override = await getTenantThemeOverride(tenant.id);
+    const profile = await getStoreProfile(tenant.id);
     const tokensOverride = normalizeJsonObject(override?.tokens_override ?? {});
     const layoutOverride = normalizeJsonObject(override?.layout_override ?? {});
     const colors = normalizeJsonObject(tokensOverride.colors);
@@ -133,7 +134,14 @@ export async function getTenantCustomization(slug: string): Promise<TenantCustom
               ? "geometric"
               : "sans",
       headline,
+      logo: profile?.logo,
+      currency: profile?.currency,
+      phone: profile?.phone,
+      address: profile?.address,
+      hours: profile?.hours,
+      deliveryFee: profile?.deliveryFee,
       cuisine:
+        profile?.cuisine ||
         (typeof homeHero.subtitle === "string" ? homeHero.subtitle : undefined) ||
         (typeof rootHero.subtitle === "string" ? rootHero.subtitle : undefined),
       tokensOverride,
@@ -157,10 +165,18 @@ export async function saveTenantCustomization(
   const selectedThemeId = data.themeId || data.theme || tenant.theme_id || "modern";
   const selectedThemeSource = normalizeThemeSource(data.themeSource || "LOCAL");
 
+  const { name, logo, cuisine, phone, address, hours, currency, deliveryFee } = data;
+  await saveStoreDetails(tenant.id, { name, logo, cuisine, phone, address, hours, currency, deliveryFee });
+
   await updateTenantTheme(slug, selectedThemeId, tenant.user_id, selectedThemeSource);
 
   const tokensOverride = buildTokensOverride(data);
   const layoutOverride = buildLayoutOverride(data);
+
+  // "sans" means the theme's own font, so drop any font saved earlier (the upsert only merges).
+  if (data.fontStyle === "sans") {
+    await query("UPDATE theme_overrides SET tokens_override = tokens_override - 'typography' WHERE tenant_id = $1", [tenant.id]);
+  }
 
   await upsertTenantThemeOverride(tenant.id, {
     tokensOverride,
@@ -204,13 +220,6 @@ export async function getStoreConfigForTenant(
   const config = JSON.parse(JSON.stringify(baseConfig)) as StoreConfig;
 
   config.storeId = slug;
-
-  if (custom?.menuCategories && custom.menuCategories.length > 0) {
-    config.categories = custom.menuCategories;
-  }
-  if (custom?.menuProducts && custom.menuProducts.length > 0) {
-    config.products = custom.menuProducts;
-  }
 
   const resolvedName = custom?.name || tenantName || formatNameFromSlug(slug);
   config.metadata.name = resolvedName;

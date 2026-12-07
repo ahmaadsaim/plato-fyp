@@ -1,5 +1,6 @@
 import fs from "fs/promises";
 import path from "path";
+import { pool } from "@/lib/db";
 import type {
   ThemeConfig,
   PageConfig,
@@ -9,46 +10,108 @@ import type {
   ThemeMetadataFile,
 } from "./types";
 
-const STOREFRONT_THEMES_DIR = path.join(process.cwd(), "storefront", "themes");
-const LEGACY_THEMES_DIR = path.join(process.cwd(), "themes");
-
 /**
- * Returns the active themes directory.
+ * Themes are read from the `themes` table.
+ * The JSON files in storefront/themes (which seed that table) are only a fallback
+ * for when the database is unreachable or has not been seeded yet.
  */
-async function getThemesDir(): Promise<string> {
+const THEMES_DIR = path.join(process.cwd(), "storefront", "themes");
+const THEME_ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+interface ThemeRow {
+  id: string;
+  name: string;
+  description: string;
+  version: string;
+  category: string | null;
+  tags: string[];
+  preview_image_url: string | null;
+  tokens: ThemeTokens;
+  layout: ThemeLayoutJson;
+  is_active: boolean;
+}
+
+// Rows without colours are placeholders that the seed has not filled in yet.
+const SELECT_THEMES = `
+  SELECT id, name, description, version, category, tags, preview_image_url, tokens, layout, is_active
+  FROM themes
+  WHERE tokens ? 'colors'`;
+
+async function queryThemes(sql: string, params: unknown[] = []): Promise<ThemeRow[]> {
   try {
-    await fs.access(STOREFRONT_THEMES_DIR);
-    return STOREFRONT_THEMES_DIR;
-  } catch {
-    return LEGACY_THEMES_DIR;
+    const result = await pool.query<ThemeRow>(sql, params);
+    return result.rows;
+  } catch (error) {
+    console.warn("[themeRepository] Database unavailable, using theme files:", (error as Error).message);
+    return [];
   }
 }
 
-/**
- * Validates that a theme ID corresponds to a valid existing theme folder
- * containing valid metadata.json, tokens.json, and layout.json files.
- */
+function toThemeConfig(row: ThemeRow): ThemeConfig {
+  return {
+    id: row.id,
+    name: row.name,
+    version: row.version,
+    description: row.description,
+    metadata: {
+      category: row.category ?? undefined,
+      tags: row.tags,
+      previewImage: row.preview_image_url ?? undefined,
+    },
+    tokens: row.tokens,
+    layout: row.layout,
+    supportedSections: row.layout.pages?.home?.map((s) => s.type) || [],
+  };
+}
+
+function toSummary(theme: ThemeConfig): ThemeSummary {
+  return {
+    id: theme.id,
+    name: theme.name,
+    version: theme.version,
+    description: theme.description,
+    previewImage: theme.metadata?.previewImage,
+    tags: theme.metadata?.tags,
+    tokens: theme.tokens,
+    templates: theme.layout?.templates,
+  };
+}
+
+async function readThemeFiles(themeId: string): Promise<ThemeConfig> {
+  if (!THEME_ID_PATTERN.test(themeId)) {
+    throw new Error(`[themeRepository] Invalid theme ID "${themeId}".`);
+  }
+
+  const dir = path.join(THEMES_DIR, themeId);
+  const readJson = async (file: string) => JSON.parse(await fs.readFile(path.join(dir, file), "utf-8"));
+
+  const meta: ThemeMetadataFile = await readJson("metadata.json");
+  const tokensData = await readJson(meta.tokens || "tokens.json");
+  const layout: ThemeLayoutJson = await readJson(meta.layout || "layout.json");
+  const { colors, typography, spacing, radius, shadows, animation } = tokensData;
+
+  return {
+    id: themeId,
+    name: meta.name,
+    version: tokensData.version || "1.0.0",
+    description: meta.description || "",
+    metadata: tokensData.metadata,
+    tokens: { colors, typography, spacing, radius, shadows, layout: tokensData.layout, animation },
+    layout,
+    supportedSections: layout.pages?.home?.map((s) => s.type) || [],
+  };
+}
+
+/** Loads the complete theme configuration by theme ID. */
+export async function loadTheme(themeId: string): Promise<ThemeConfig> {
+  const [row] = await queryThemes(`${SELECT_THEMES} AND id = $1`, [themeId]);
+  return row ? toThemeConfig(row) : readThemeFiles(themeId);
+}
+
 export async function isValidTheme(themeId: string): Promise<boolean> {
   if (!themeId || typeof themeId !== "string") return false;
   try {
-    const themesDir = await getThemesDir();
-    const themeFolderPath = path.join(themesDir, themeId);
-
-    const stat = await fs.stat(themeFolderPath);
-    if (!stat.isDirectory()) return false;
-
-    const metadataPath = path.join(themeFolderPath, "metadata.json");
-    const metaRaw = await fs.readFile(metadataPath, "utf-8");
-    const meta: ThemeMetadataFile = JSON.parse(metaRaw);
-
-    if (meta.id !== themeId) return false;
-
-    const tokensPath = path.join(themeFolderPath, meta.tokens || "tokens.json");
-    const layoutPath = path.join(themeFolderPath, meta.layout || "layout.json");
-
-    await fs.access(tokensPath);
-    await fs.access(layoutPath);
-
+    await loadTheme(themeId);
     return true;
   } catch {
     return false;
@@ -56,190 +119,35 @@ export async function isValidTheme(themeId: string): Promise<boolean> {
 }
 
 /**
- * Returns summaries of all available themes discovered in storefront/themes/.
- * Every theme folder with metadata.json or tokens.json is automatically discovered.
+ * Themes an owner can pick from. `is_active = false` hides a theme here
+ * while stores already using it keep loading it.
  */
 export async function getAvailableThemes(): Promise<ThemeSummary[]> {
+  const rows = await queryThemes(`${SELECT_THEMES} ORDER BY sort_order, name`);
+  if (rows.length > 0) {
+    return rows.filter((row) => row.is_active).map((row) => toSummary(toThemeConfig(row)));
+  }
+
   try {
-    const themesDir = await getThemesDir();
-    const entries = await fs.readdir(themesDir, { withFileTypes: true });
-    const themeDirs: string[] = [];
-
-    for (const e of entries) {
-      if (e.isDirectory()) {
-        try {
-          const hasMetadata = await fs
-            .access(path.join(themesDir, e.name, "metadata.json"))
-            .then(() => true)
-            .catch(() => false);
-
-          const hasTokens = await fs
-            .access(path.join(themesDir, e.name, "tokens.json"))
-            .then(() => true)
-            .catch(() => false);
-
-          const hasLegacy = await fs
-            .access(path.join(themesDir, e.name, "theme.json"))
-            .then(() => true)
-            .catch(() => false);
-
-          if (hasMetadata || hasTokens || hasLegacy) {
-            themeDirs.push(e.name);
-          }
-        } catch {
-          // Ignore non-theme directories
-        }
-      }
-    }
-
-    const summaries: ThemeSummary[] = [];
-
-    for (const themeId of themeDirs) {
-      try {
-        const themeConfig = await loadTheme(themeId);
-        summaries.push({
-          id: themeConfig.id,
-          name: themeConfig.name,
-          version: themeConfig.version,
-          description: themeConfig.description,
-          previewImage: themeConfig.metadata?.previewImage,
-          tags: themeConfig.metadata?.tags,
-          tokens: themeConfig.tokens,
-          templates: themeConfig.layout?.templates,
-        });
-      } catch (err) {
-        console.warn(`[themeRepository] Could not load summary for theme: ${themeId}`, err);
-      }
-    }
-
-    return summaries;
+    const entries = await fs.readdir(THEMES_DIR, { withFileTypes: true });
+    const themes = await Promise.all(
+      entries.filter((e) => e.isDirectory()).map((e) => readThemeFiles(e.name))
+    );
+    return themes.map(toSummary);
   } catch (error) {
     console.error("[themeRepository] Error listing available themes:", error);
     return [];
   }
 }
 
-/**
- * Loads the complete theme configuration by theme ID.
- * Reads metadata.json first, then the referenced tokens and layout files.
- */
-export async function loadTheme(themeId: string): Promise<ThemeConfig> {
-  const themesDir = await getThemesDir();
-  const themeFolderPath = path.join(themesDir, themeId);
-
-  // 1. Read metadata.json if present
-  const metadataPath = path.join(themeFolderPath, "metadata.json");
-  let metadata: ThemeMetadataFile | null = null;
-  try {
-    const metaRaw = await fs.readFile(metadataPath, "utf-8");
-    metadata = JSON.parse(metaRaw);
-  } catch {
-    metadata = null;
-  }
-
-  // 2. Resolve token & layout paths from metadata or default convention
-  const tokensFileName = metadata?.tokens || "tokens.json";
-  const layoutFileName = metadata?.layout || "layout.json";
-  const tokensPath = path.join(themeFolderPath, tokensFileName);
-  const layoutPath = path.join(themeFolderPath, layoutFileName);
-
-  try {
-    const hasTokens = await fs
-      .access(tokensPath)
-      .then(() => true)
-      .catch(() => false);
-
-    if (hasTokens) {
-      const tokensRaw = await fs.readFile(tokensPath, "utf-8");
-      const tokensData = JSON.parse(tokensRaw);
-
-      let layoutData: ThemeLayoutJson = {
-        themeId,
-        templates: { home: "restaurant-home" },
-        pages: { home: [] },
-      };
-
-      try {
-        const layoutRaw = await fs.readFile(layoutPath, "utf-8");
-        layoutData = JSON.parse(layoutRaw);
-      } catch {
-        // Fallback layout if layout.json missing
-      }
-
-      const tokens: ThemeTokens = {
-        colors: tokensData.colors || {},
-        typography: tokensData.typography || { fontFamily: "inherit" },
-        spacing: tokensData.spacing,
-        radius: tokensData.radius,
-        shadows: tokensData.shadows,
-        layout: tokensData.layout,
-        animation: tokensData.animation,
-      };
-
-      return {
-        id: metadata?.id || tokensData.themeId || themeId,
-        name: metadata?.name || tokensData.name || formatThemeName(themeId),
-        version: tokensData.version || "1.0.0",
-        description: metadata?.description || tokensData.description || "",
-        metadata: tokensData.metadata,
-        tokens,
-        layout: layoutData,
-        supportedSections: layoutData.pages?.home?.map((s) => s.type) || [],
-      };
-    }
-  } catch (err) {
-    // Proceed to legacy check
-  }
-
-  // 3. Fallback to legacy theme.json if present
-  const legacyFilePath = path.join(themeFolderPath, "theme.json");
-  try {
-    const fileContent = await fs.readFile(legacyFilePath, "utf-8");
-    const themeConfig: ThemeConfig = JSON.parse(fileContent);
-    return themeConfig;
-  } catch (error) {
-    throw new Error(
-      `[themeRepository] Failed to load theme "${themeId}" from ${themeFolderPath}: ${(error as Error).message}`
-    );
-  }
-}
-
-/**
- * Loads page structure for a specific theme from its layout.json.
- */
-export async function loadPage(
-  themeId: string,
-  pageName: string = "home"
-): Promise<PageConfig> {
+/** Loads the page structure for a theme from its layout. */
+export async function loadPage(themeId: string, pageName: string = "home"): Promise<PageConfig> {
   const theme = await loadTheme(themeId);
   const sections = theme.layout?.pages?.[pageName] || [];
 
-  if (sections.length > 0) {
-    return {
-      page: pageName,
-      title: `${theme.name} ${pageName.charAt(0).toUpperCase() + pageName.slice(1)}`,
-      sections,
-    };
-  }
-
-  // Fallback to legacy pages/{pageName}.json if exists
-  const themesDir = await getThemesDir();
-  const legacyPageFilePath = path.join(themesDir, themeId, "pages", `${pageName}.json`);
-  try {
-    const fileContent = await fs.readFile(legacyPageFilePath, "utf-8");
-    return JSON.parse(fileContent) as PageConfig;
-  } catch {
-    return {
-      page: pageName,
-      title: pageName,
-      sections: [],
-    };
-  }
-}
-
-function formatThemeName(id: string): string {
-  return id
-    .split("-")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
+  return {
+    page: pageName,
+    title: `${theme.name} ${pageName.charAt(0).toUpperCase() + pageName.slice(1)}`,
+    sections,
+  };
 }

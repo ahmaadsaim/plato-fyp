@@ -110,6 +110,7 @@ export default function ProductModal({
               src={product.image || '/placeholder.svg'}
               alt={product.name}
               fill
+              unoptimized
               className="object-cover"
             />
           </div>

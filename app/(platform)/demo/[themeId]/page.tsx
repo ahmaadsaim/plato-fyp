@@ -3,7 +3,6 @@ import Link from "next/link";
 import {
   loadTheme,
   loadPage,
-  getAvailableThemes,
 } from "@/lib/theme/repository";
 import { loadRestaurantCatalog } from "@/lib/catalog/repository";
 import { ThemeDemoViewer } from "@/components/demo/ThemeDemoViewer";
@@ -15,16 +14,8 @@ interface ThemeDemoPageProps {
 export const dynamic = "force-dynamic";
 
 /**
- * Generate static params for all available themes discovered locally.
- */
-export async function generateStaticParams() {
-  const themes = await getAvailableThemes();
-  return themes.map((t) => ({ themeId: t.id }));
-}
-
-/**
  * Server Component for /demo/[themeId]
- * Loads theme configuration, page configuration, and restaurant catalog data from local JSON.
+ * Loads theme configuration, page configuration, and restaurant sample catalog data.
  */
 export default async function ThemeDemoPage({ params }: ThemeDemoPageProps) {
   const { themeId } = await params;
@@ -54,7 +45,6 @@ export default async function ThemeDemoPage({ params }: ThemeDemoPageProps) {
           <h1 className="text-2xl font-black mb-2">Theme Not Found</h1>
           <p className="text-sm text-zinc-400 mb-6">
             Could not load theme configuration for ID <code>&quot;{themeId}&quot;</code>.
-            Verify that <code>themes/{themeId}/theme.json</code> exists.
           </p>
           <Link
             href="/demo"

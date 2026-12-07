@@ -8,6 +8,7 @@ import type {
   ThemeConfig,
 } from "@/lib/theme/types";
 import { getTenantCustomization } from "@/lib/store-config";
+import { getStoreMenu, getStoreProfile } from "@/lib/store/repository";
 import { demoRestaurant, demoProducts, demoCategories } from "@/storefront/demo/demoData";
 import type { StoreConfig, Product, Category } from "@/storefront/types/store";
 import defaultStoreJson from "@/storefront/config/default-store.json";
@@ -85,6 +86,7 @@ export async function getStorefrontData(
 
   const finalTheme = mergeTheme(baseTheme, overrides);
   const resolvedName = custom?.name || tenantName || formatNameFromSlug(slug);
+  const [profile, menu] = await Promise.all([getStoreProfile(tenantId), getStoreMenu(tenantId)]);
 
   const restaurant: RestaurantData = {
     id: tenantId,
@@ -93,14 +95,14 @@ export async function getStorefrontData(
     description: custom?.cuisine ? `Specializing in ${custom.cuisine} prepared fresh daily.` : demoRestaurant.description,
     logo: custom?.logo || demoRestaurant.logo,
     phone: custom?.phone || demoRestaurant.phone,
-    email: demoRestaurant.email,
+    email: profile?.email || demoRestaurant.email,
     address: custom?.address
       ? {
           street: custom.address,
-          city: "Lahore",
-          state: "Punjab",
-          postalCode: "54000",
-          country: "Pakistan",
+          city: profile?.city || "",
+          state: "",
+          postalCode: "",
+          country: profile?.country || "",
         }
       : demoRestaurant.address,
     hours: custom?.hours
@@ -114,19 +116,38 @@ export async function getStorefrontData(
     deliveryTime: demoRestaurant.deliveryTime,
     deliveryFee: demoRestaurant.deliveryFee,
     minimumOrder: demoRestaurant.minimumOrder,
-    currency: custom?.currency?.split(" ")?.[0] || demoRestaurant.currency,
+    currency: profile?.currencySymbol || demoRestaurant.currency,
     social: demoRestaurant.social,
   };
 
-  const products: ProductData[] =
-    custom?.menuProducts && custom.menuProducts.length > 0
-      ? (custom.menuProducts as unknown as ProductData[])
-      : demoProducts;
+  const products: ProductData[] = menu
+    ? menu.items.map((item) => ({
+        id: item.id,
+        name: item.name,
+        description: item.description,
+        price: item.finalPrice,
+        originalPrice: item.finalPrice < item.price ? item.price : undefined,
+        categoryId: item.categoryId,
+        categoryName: item.category,
+        image: item.image,
+        available: item.isAvailable,
+        featured: item.featured,
+        badge: item.badge,
+        dietary: item.dietary,
+        rating: item.rating,
+      }))
+    : demoProducts;
 
-  const categories: CategoryData[] =
-    custom?.menuCategories && custom.menuCategories.length > 0
-      ? (custom.menuCategories as unknown as CategoryData[])
-      : demoCategories;
+  const categories: CategoryData[] = menu
+    ? menu.categories.map((category) => {
+        const items = products.filter((p) => p.categoryId === category.id);
+        return {
+          ...category,
+          image: category.image || items.find((p) => p.image)?.image,
+          itemCount: items.length,
+        };
+      })
+    : demoCategories;
 
   const storeConfig: StoreConfig = {
     ...(defaultStoreJson as unknown as StoreConfig),
@@ -136,20 +157,23 @@ export async function getStorefrontData(
       name: resolvedName,
       tagline: restaurant.tagline,
       description: restaurant.description,
-      logo: restaurant.logo,
+      // The checkout header needs a real image; the sample logo is an emoji.
+      logo: /^(https?:|\/|data:)/.test(restaurant.logo) ? restaurant.logo : "",
       contact: {
         phone: restaurant.phone,
         email: restaurant.email,
         address: restaurant.address.street,
         city: restaurant.address.city,
         country: restaurant.address.country,
-        whatsapp: restaurant.phone.replace(/[^0-9]/g, ""),
+        // Only a number the owner entered: never send orders to the sample phone.
+        whatsapp: (profile?.whatsapp || profile?.phone || "").replace(/[^0-9]/g, ""),
       },
       currency: {
         symbol: restaurant.currency,
-        code: "USD",
+        code: profile?.currencyCode || "USD",
         position: "before",
       },
+      delivery: { fee: profile?.deliveryFee ?? 0 },
       theme: {
         name: finalTheme.name,
         primaryColor: finalTheme.tokens.colors.primary,
@@ -163,7 +187,12 @@ export async function getStorefrontData(
         primaryForeground: finalTheme.tokens.colors.buttonText || "#FFFFFF",
       },
     },
-    products: products as unknown as Product[],
+    branches: profile?.address
+      ? [{ id: "main", name: `${resolvedName} - Main`, address: profile.address, phone: restaurant.phone, isActive: true }]
+      : [],
+    // The sample add-ons only make sense with the sample menu.
+    ...(menu ? { globalAddOns: [], globalMealOptions: [] } : {}),
+    products: products.map((p) => ({ ...p, category: p.categoryId, isAvailable: p.available })) as unknown as Product[],
     categories: categories as unknown as Category[],
   };
 

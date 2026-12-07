@@ -16,83 +16,36 @@ import {
   saveTenantCustomizationAction,
   getTenantCustomizationAction,
 } from "@/app/actions/tenant";
+import type { ThemeSummary } from "@/lib/theme/types";
+import { themePalette, type FontStyle } from "@/lib/theme/palette";
+import { ThemePicker } from "./ThemePicker";
 
 interface RestaurantThemeCustomizationViewProps {
   tenant: Tenant;
+  themes: ThemeSummary[];
   platformDomain: string;
   platformProtocol: string;
 }
 
-const THEME_PRESETS = [
-  {
-    id: "plato-lime",
-    name: "Plato Lime (Default)",
-    badge: "Clean Light",
-    primary: "#84CC16",
-    secondary: "#18181B",
-    button: "#84CC16",
-    buttonText: "#000000",
-    card: "#FFFFFF",
-    bg: "#F8FAFC",
-    text: "#09090B",
-    font: "sans",
-  },
-  {
-    id: "dark-modern",
-    name: "Obsidian Slate",
-    badge: "Dark Mode",
-    primary: "#10B981",
-    secondary: "#09090B",
-    button: "#10B981",
-    buttonText: "#000000",
-    card: "#18181B",
-    bg: "#09090B",
-    text: "#F4F4F5",
-    font: "sans",
-  },
-  {
-    id: "warm-bistro",
-    name: "Amber Artisan",
-    badge: "Warm Craft",
-    primary: "#F59E0B",
-    secondary: "#292524",
-    button: "#F59E0B",
-    buttonText: "#000000",
-    card: "#FFFFFF",
-    bg: "#FAFAF9",
-    text: "#1C1917",
-    font: "serif",
-  },
-  {
-    id: "terracotta",
-    name: "Tuscan Rust",
-    badge: "Authentic",
-    primary: "#EA580C",
-    secondary: "#18181B",
-    button: "#EA580C",
-    buttonText: "#FFFFFF",
-    card: "#FFFFFF",
-    bg: "#FFF7ED",
-    text: "#1C1917",
-    font: "display",
-  },
-];
-
 export function RestaurantThemeCustomizationView({
   tenant,
+  themes,
   platformDomain,
   platformProtocol,
 }: RestaurantThemeCustomizationViewProps) {
   const [selectedThemeId, setSelectedThemeId] = useState(tenant?.theme_id || "modern");
-  const [headline, setHeadline] = useState("Handcrafted Flavors Delivered Fresh");
-  const [primaryColor, setPrimaryColor] = useState("#84CC16");
-  const [secondaryColor, setSecondaryColor] = useState("#18181B");
-  const [buttonColor, setButtonColor] = useState("#84CC16");
-  const [buttonTextColor, setButtonTextColor] = useState("#000000");
-  const [cardColor, setCardColor] = useState("#FFFFFF");
-  const [backgroundColor, setBackgroundColor] = useState("#F8FAFC");
-  const [textColor, setTextColor] = useState("#09090B");
-  const [fontStyle, setFontStyle] = useState<"sans" | "serif" | "display" | "geometric">("sans");
+  // Start from the store's own theme so that saving never repaints it with another one.
+  const currentTheme = themes.find((t) => t.id === tenant?.theme_id) ?? themes[0];
+  const initial = currentTheme ? themePalette(currentTheme.tokens) : null;
+  const [headline, setHeadline] = useState("");
+  const [primaryColor, setPrimaryColor] = useState(initial?.primary ?? "#84CC16");
+  const [secondaryColor, setSecondaryColor] = useState(initial?.secondary ?? "#18181B");
+  const [buttonColor, setButtonColor] = useState(initial?.button ?? "#84CC16");
+  const [buttonTextColor, setButtonTextColor] = useState(initial?.buttonText ?? "#000000");
+  const [cardColor, setCardColor] = useState(initial?.card ?? "#FFFFFF");
+  const [backgroundColor, setBackgroundColor] = useState(initial?.background ?? "#F8FAFC");
+  const [textColor, setTextColor] = useState(initial?.text ?? "#09090B");
+  const [fontStyle, setFontStyle] = useState<FontStyle>(initial?.fontStyle ?? "sans");
 
   const [isPending, startTransition] = useTransition();
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -114,7 +67,7 @@ export function RestaurantThemeCustomizationView({
           if (res.data.cardColor) setCardColor(res.data.cardColor);
           if (res.data.backgroundColor) setBackgroundColor(res.data.backgroundColor);
           if (res.data.textColor) setTextColor(res.data.textColor);
-          if (res.data.fontStyle) {
+          if (res.data.fontStyle && res.data.tokensOverride?.typography) {
             const nextFont = res.data.fontStyle as "sans" | "serif" | "display" | "geometric";
             if (["sans", "serif", "display", "geometric"].includes(nextFont)) {
               setFontStyle(nextFont);
@@ -125,23 +78,23 @@ export function RestaurantThemeCustomizationView({
     }
   }, [tenant?.slug, tenant?.theme_id]);
 
-  const applyPreset = (preset: typeof THEME_PRESETS[0]) => {
-    setSelectedThemeId(preset.id);
-    setPrimaryColor(preset.primary);
-    setSecondaryColor(preset.secondary);
-    setButtonColor(preset.button);
-    setButtonTextColor(preset.buttonText);
-    setCardColor(preset.card);
-    setBackgroundColor(preset.bg);
-    setTextColor(preset.text);
-    setFontStyle(preset.font as "sans" | "serif" | "display" | "geometric");
+  const applyPreset = (theme: ThemeSummary) => {
+    const palette = themePalette(theme.tokens);
+    setSelectedThemeId(theme.id);
+    setPrimaryColor(palette.primary);
+    setSecondaryColor(palette.secondary);
+    setButtonColor(palette.button);
+    setButtonTextColor(palette.buttonText);
+    setCardColor(palette.card);
+    setBackgroundColor(palette.background);
+    setTextColor(palette.text);
+    setFontStyle(palette.fontStyle);
   };
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     startTransition(async () => {
       await saveTenantCustomizationAction(tenant.slug, {
-        name: tenant.name,
         headline,
         primaryColor,
         secondaryColor,
@@ -217,56 +170,19 @@ export function RestaurantThemeCustomizationView({
         </div>
       </div>
 
-      {/* Preset Palettes */}
+      {/* Themes from the database */}
       <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
         <h3 className="text-xs font-bold text-zinc-900 uppercase font-mono tracking-wider">
-          Curated Theme Presets
+          Themes
         </h3>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {THEME_PRESETS.map((p) => {
-            const isSelected =
-              selectedThemeId === p.id ||
-              (primaryColor === p.primary && backgroundColor === p.bg);
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => applyPreset(p)}
-                className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                  isSelected
-                    ? "border-lime-500 ring-2 ring-lime-500/20 bg-lime-50/20"
-                    : "border-zinc-200 hover:border-zinc-300 bg-white"
-                }`}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-zinc-900 truncate">
-                    {p.name}
-                  </span>
-                  {isSelected && <Check className="w-3.5 h-3.5 text-lime-600 flex-shrink-0" />}
-                </div>
-
-                <div className="flex items-center gap-1.5 mb-2">
-                  <span
-                    className="w-4 h-4 rounded-full border border-black/10 shadow-2xs"
-                    style={{ backgroundColor: p.primary }}
-                  />
-                  <span
-                    className="w-4 h-4 rounded-full border border-black/10 shadow-2xs"
-                    style={{ backgroundColor: p.secondary }}
-                  />
-                  <span
-                    className="w-4 h-4 rounded-full border border-black/10 shadow-2xs"
-                    style={{ backgroundColor: p.bg }}
-                  />
-                </div>
-
-                <span className="text-[10px] font-mono text-zinc-500 block truncate">
-                  {p.badge}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <ThemePicker
+          themes={themes}
+          value={selectedThemeId}
+          onChange={(id) => {
+            const theme = themes.find((t) => t.id === id);
+            if (theme) applyPreset(theme);
+          }}
+        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

@@ -209,6 +209,8 @@ export interface ProductData {
   name: string;
   description: string;
   price: number;
+  /** List price, set only while a discount is lowering `price`. */
+  originalPrice?: number;
   categoryId: string;
   categoryName?: string;
   image: string;
