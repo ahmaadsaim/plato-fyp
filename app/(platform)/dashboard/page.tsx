@@ -4,9 +4,11 @@ import { query } from "@/lib/db";
 import { Tenant } from "@/lib/tenant";
 import { DashboardView } from "@/components/platform/dashboard/DashboardView";
 import { getPlatformDomain } from "@/lib/platform";
+import { getAvailableThemes } from "@/lib/theme/repository";
 
 export default async function DashboardPage() {
   const user = await requireUser();
+  const themes = await getAvailableThemes();
 
   let tenants: Tenant[] = [];
   try {
@@ -23,6 +25,7 @@ export default async function DashboardPage() {
     <DashboardView
       user={user}
       initialTenants={tenants}
+      themes={themes}
       platformDomain={getPlatformDomain()}
       platformProtocol={process.env.NODE_ENV === "production" ? "https" : "http"}
     />

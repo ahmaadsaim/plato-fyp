@@ -26,6 +26,9 @@ export function ProductCard({
   const [showModal, setShowModal] = useState(false);
   const store = useStoreSafe();
 
+  const soldOut = ("available" in product ? product.available : (product as Product).isAvailable) === false;
+  const originalPrice = "originalPrice" in product ? product.originalPrice : undefined;
+
   const handleAdd = (e: React.MouseEvent) => {
     e.stopPropagation();
     setIsAdded(true);
@@ -60,8 +63,10 @@ export function ProductCard({
   return (
     <>
       <div
-        onClick={() => setShowModal(true)}
-        className="group flex flex-col h-full overflow-hidden transition-all duration-300 hover:-translate-y-1 cursor-pointer"
+        onClick={() => !soldOut && setShowModal(true)}
+        className={`group flex flex-col h-full overflow-hidden transition-all duration-300 ${
+          soldOut ? "opacity-60" : "hover:-translate-y-1 cursor-pointer"
+        }`}
         style={{
           backgroundColor: "var(--theme-color-card, #FFFFFF)",
           border: "1px solid var(--theme-color-border, #E5E7EB)",
@@ -75,6 +80,7 @@ export function ProductCard({
             src={product.image || "/placeholder.svg"}
             alt={product.name}
             fill
+            unoptimized
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
             className="object-cover transition-transform duration-500 group-hover:scale-105"
           />
@@ -133,12 +139,18 @@ export function ProductCard({
               style={{ color: "var(--theme-color-primary, #84CC16)" }}
             >
               {formattedPrice}
+              {originalPrice !== undefined && (
+                <s className="ml-1.5 text-xs font-medium opacity-50">
+                  {store ? store.formatPrice(originalPrice) : formatPrice(originalPrice, currency)}
+                </s>
+              )}
             </span>
 
             <button
               type="button"
               onClick={handleAdd}
-              className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer flex items-center gap-1.5 shadow-2xs"
+              disabled={soldOut}
+              className="disabled:cursor-not-allowed px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer flex items-center gap-1.5 shadow-2xs"
               style={{
                 backgroundColor: isAdded
                   ? "var(--theme-color-accent, #10B981)"
@@ -146,7 +158,9 @@ export function ProductCard({
                 color: "var(--theme-color-button-text, var(--brand-button-fg, #FFFFFF))",
               }}
             >
-              {isAdded ? (
+              {soldOut ? (
+                <span>Sold out</span>
+              ) : isAdded ? (
                 <>
                   <span>✓</span>
                   <span>Added</span>

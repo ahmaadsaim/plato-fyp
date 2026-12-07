@@ -23,7 +23,11 @@ import {
   saveTenantCustomizationAction,
 } from "@/app/actions/tenant";
 
+import type { ThemeSummary } from "@/lib/theme/types";
+import { ThemePicker } from "./ThemePicker";
+
 interface NewRestaurantOnboardingProps {
+  themes: ThemeSummary[];
   onTenantCreated: (tenant: Tenant) => void;
   onNavigateToTab: (
     tenant: Tenant,
@@ -40,6 +44,7 @@ export function NewRestaurantOnboarding({
   platformDomain,
   platformProtocol,
   existingTenantsCount,
+  themes,
 }: NewRestaurantOnboardingProps) {
   // Step in the new restaurant onboarding: 1 = Basic Info, 2 = Operating & Contact, 3 = Completed
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -49,10 +54,10 @@ export function NewRestaurantOnboarding({
   const [selectedThemeId, setSelectedThemeId] = useState("modern");
   const [currency, setCurrency] = useState("$ USD");
   const [logo, setLogo] = useState<string>("");
-  const [cuisine, setCuisine] = useState("Artisanal Pizza & Italian");
-  const [phone, setPhone] = useState("+1 (555) 234-5678");
-  const [address, setAddress] = useState("104 Culinary Blvd, Suite A");
-  const [hours, setHours] = useState("Mon - Sun: 11:00 AM - 10:00 PM");
+  const [cuisine, setCuisine] = useState("");
+  const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
+  const [hours, setHours] = useState("");
 
   const [createdTenant, setCreatedTenant] = useState<Tenant | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -213,22 +218,8 @@ export function NewRestaurantOnboarding({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 mb-1.5">
-                Theme / Template
-              </label>
-              <select
-                value={selectedThemeId}
-                onChange={(e) => setSelectedThemeId(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-lg bg-zinc-50 border border-zinc-200 text-zinc-900 text-xs focus:outline-none focus:border-lime-500 focus:bg-white transition-colors"
-              >
-                <option value="modern">Modern</option>
-                <option value="burger-craft">Burger Craft</option>
-                <option value="pizza-artisan">Pizza Artisan</option>
-                <option value="plato-lime">Plato Lime</option>
-                <option value="dark-modern">Dark Modern</option>
-                <option value="warm-bistro">Warm Bistro</option>
-                <option value="terracotta">Terracotta</option>
-              </select>
+              <span className="block text-xs font-semibold text-zinc-700 mb-1.5">Theme / Template</span>
+              <ThemePicker themes={themes} value={selectedThemeId} onChange={setSelectedThemeId} />
             </div>
 
             <div>
