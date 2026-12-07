@@ -4,8 +4,10 @@ import React, { useState, useTransition } from "react";
 import Link from "next/link";
 import { createTenantAction, saveTenantCustomizationAction } from "@/app/actions/tenant";
 import { UploadCloud, Image as ImageIcon, X, ArrowLeft, Store } from "lucide-react";
+import type { ThemeSummary } from "@/lib/theme/types";
+import { ThemePicker } from "./ThemePicker";
 
-export function CreateRestaurantView() {
+export function CreateRestaurantView({ themes }: { themes: ThemeSummary[] }) {
   const [name, setName] = useState("");
   const [selectedThemeId, setSelectedThemeId] = useState("modern");
   const [logo, setLogo] = useState<string>("");
@@ -141,24 +143,8 @@ export function CreateRestaurantView() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 mb-1.5" htmlFor="themeId">
-                Theme / Template
-              </label>
-              <select
-                id="themeId"
-                name="themeId"
-                value={selectedThemeId}
-                onChange={(e) => setSelectedThemeId(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-zinc-300 text-zinc-900 text-xs focus:outline-none focus:border-lime-500 focus:ring-1 focus:ring-lime-500 transition-colors"
-              >
-                <option value="modern">Modern</option>
-                <option value="burger-craft">Burger Craft</option>
-                <option value="pizza-artisan">Pizza Artisan</option>
-                <option value="plato-lime">Plato Lime</option>
-                <option value="dark-modern">Dark Modern</option>
-                <option value="warm-bistro">Warm Bistro</option>
-                <option value="terracotta">Terracotta</option>
-              </select>
+              <span className="block text-xs font-semibold text-zinc-700 mb-1.5">Theme / Template</span>
+              <ThemePicker themes={themes} value={selectedThemeId} onChange={setSelectedThemeId} />
             </div>
 
             {/* Logo Upload in Create View */}

@@ -20,22 +20,8 @@ import {
   Flame,
 } from "lucide-react";
 import type { Tenant } from "@/lib/tenant";
-import {
-  saveTenantCustomizationAction,
-  getTenantCustomizationAction,
-} from "@/app/actions/tenant";
-
-export interface MenuItem {
-  id: string | number;
-  name: string;
-  description: string;
-  price: number;
-  category: string;
-  image: string;
-  isAvailable?: boolean;
-  badge?: string;
-  dietary?: string[];
-}
+import { getStoreMenuAction, saveStoreMenuAction } from "@/app/actions/tenant";
+import type { DiscountType, MenuItem } from "@/lib/store/types";
 
 interface RestaurantMenuCustomizationViewProps {
   tenant: Tenant;
@@ -45,101 +31,6 @@ interface RestaurantMenuCustomizationViewProps {
   platformProtocol: string;
 }
 
-const DEFAULT_CATEGORIES = [
-  "Craft Burgers",
-  "Stone-Fired Pizzas",
-  "Handmade Pasta",
-  "Craft Beverages",
-  "Decadent Sweets",
-];
-
-const INITIAL_PRODUCTS: MenuItem[] = [
-  {
-    id: "prod-1",
-    name: "Truffle Wagyu Smash Burger",
-    description: "Double Wagyu beef patties, truffle aioli, aged cheddar, caramelized shallots on brioche.",
-    price: 18.5,
-    category: "Craft Burgers",
-    image: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80",
-    isAvailable: true,
-    badge: "Chef's Signature",
-    dietary: ["Wagyu", "House Special"],
-  },
-  {
-    id: "prod-2",
-    name: "Smoked Bacon & Sharp Cheddar Burger",
-    description: "Prime beef patty, Applewood bacon, sharp cheddar, crisp butter lettuce, garlic mayo.",
-    price: 16.0,
-    category: "Craft Burgers",
-    image: "https://images.unsplash.com/photo-1586190848861-99aa4a171e90?auto=format&fit=crop&w=800&q=80",
-    isAvailable: true,
-    dietary: ["Smoked"],
-  },
-  {
-    id: "prod-3",
-    name: "Crispy Hot Honey Chicken Burger",
-    description: "Buttermilk crispy chicken dipped in habanero hot honey, purple slaw, and dill pickles.",
-    price: 15.5,
-    category: "Craft Burgers",
-    image: "https://images.unsplash.com/photo-1625813506062-0aeb1d7a094b?auto=format&fit=crop&w=800&q=80",
-    isAvailable: true,
-    badge: "Trending",
-    dietary: ["Spicy"],
-  },
-  {
-    id: "prod-4",
-    name: "Artisanal Margherita D.O.P.",
-    description: "San Marzano tomatoes, fresh buffalo mozzarella, fresh basil, extra virgin olive oil.",
-    price: 16.5,
-    category: "Stone-Fired Pizzas",
-    image: "https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=800&q=80",
-    isAvailable: true,
-    badge: "Authentic",
-    dietary: ["Vegetarian"],
-  },
-  {
-    id: "prod-5",
-    name: "Black Truffle & Wild Mushroom Pizza",
-    description: "Fior di latte, roasted wild foraged chanterelles, shaved black summer truffles.",
-    price: 21.0,
-    category: "Stone-Fired Pizzas",
-    image: "https://images.unsplash.com/photo-1574071318508-1cdbab80d002?auto=format&fit=crop&w=800&q=80",
-    isAvailable: true,
-    dietary: ["Truffle"],
-  },
-  {
-    id: "prod-6",
-    name: "Tagliatelle al Tartufo",
-    description: "Fresh egg pasta ribbons tossed in creamy butter, 24-month Parmigiano, shaved black truffle.",
-    price: 23.0,
-    category: "Handmade Pasta",
-    image: "https://images.unsplash.com/photo-1621996346565-e3d5d6281682?auto=format&fit=crop&w=800&q=80",
-    isAvailable: true,
-    dietary: ["Fresh Pasta"],
-  },
-  {
-    id: "prod-7",
-    name: "Botanical Citrus Spritz",
-    description: "Cold-pressed blood orange, yuzu, sparkling mineral water, fresh rosemary sprig.",
-    price: 6.5,
-    category: "Craft Beverages",
-    image: "https://images.unsplash.com/photo-1551024709-8f23befc6f87?auto=format&fit=crop&w=800&q=80",
-    isAvailable: true,
-    dietary: ["Alcohol Free"],
-  },
-  {
-    id: "prod-8",
-    name: "Molten Belgian Chocolate Soufflé",
-    description: "Warm 70% dark Valrhona chocolate cake with molten core and vanilla bean gelato.",
-    price: 9.5,
-    category: "Decadent Sweets",
-    image: "https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=800&q=80",
-    isAvailable: true,
-    badge: "Bestseller",
-    dietary: ["Dessert"],
-  },
-];
-
 export function RestaurantMenuCustomizationView({
   tenant,
   allTenants,
@@ -147,22 +38,29 @@ export function RestaurantMenuCustomizationView({
   platformDomain,
   platformProtocol,
 }: RestaurantMenuCustomizationViewProps) {
-  const [categories, setCategories] = useState<string[]>(DEFAULT_CATEGORIES);
+  const [categories, setCategories] = useState<string[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [searchQuery, setSearchQuery] = useState("");
-  const [items, setItems] = useState<MenuItem[]>(INITIAL_PRODUCTS);
+  const [items, setItems] = useState<MenuItem[]>([]);
 
   // Edit/Create Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
   const [itemName, setItemName] = useState("");
-  const [itemCategory, setItemCategory] = useState(DEFAULT_CATEGORIES[0]);
+  const [itemCategory, setItemCategory] = useState("");
   const [itemPrice, setItemPrice] = useState("");
   const [itemDesc, setItemDesc] = useState("");
   const [itemImage, setItemImage] = useState("");
   const [itemBadge, setItemBadge] = useState("");
   const [itemDietary, setItemDietary] = useState("");
   const [itemAvailable, setItemAvailable] = useState(true);
+  const [itemDiscountType, setItemDiscountType] = useState<DiscountType | "">("");
+  const [itemDiscountValue, setItemDiscountValue] = useState("");
+
+  const [loaded, setLoaded] = useState(false);
+  const [isSample, setIsSample] = useState(false);
+  const [currencySymbol, setCurrencySymbol] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   // Category modal
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
@@ -171,44 +69,39 @@ export function RestaurantMenuCustomizationView({
   const [isSaving, startTransition] = useTransition();
   const [saveSuccess, setSaveSuccess] = useState(false);
 
-  type MenuCategoryEntry = string | { id?: string | number; name?: string };
-
-  // Load tenant's custom menu if saved
+  // Saving stays disabled until the stored menu has loaded, so it can never be overwritten blind.
   useEffect(() => {
-    if (tenant?.slug) {
-      getTenantCustomizationAction(tenant.slug).then((res) => {
-        if (res.success && res.data) {
-          if (res.data.menuProducts && Array.isArray(res.data.menuProducts) && res.data.menuProducts.length > 0) {
-            setItems(res.data.menuProducts as MenuItem[]);
-          } else {
-            setItems(INITIAL_PRODUCTS);
-          }
-          if (res.data.menuCategories && Array.isArray(res.data.menuCategories) && res.data.menuCategories.length > 0) {
-            setCategories(
-              (res.data.menuCategories as MenuCategoryEntry[]).map((category) =>
-                typeof category === "string" ? category : category.name ?? "Untitled Category"
-              )
-            );
-          }
-        }
-      });
-    }
-  }, [tenant?.slug]);
+    getStoreMenuAction(tenant.slug).then((menu) => {
+      if (!menu) {
+        setError("Could not load the menu. Check the database connection and reload.");
+        return;
+      }
+      setItems(menu.items);
+      setCategories(menu.categories);
+      setCurrencySymbol(menu.currencySymbol);
+      setIsSample(menu.isSample);
+      setLoaded(true);
+    });
+  }, [tenant.slug]);
 
   // Handle Save
   const handleSaveMenu = () => {
+    setError(null);
     startTransition(async () => {
-      await saveTenantCustomizationAction(tenant.slug, {
-        menuProducts: items,
-        menuCategories: categories.map((c, i) => ({ id: i + 1, name: c })),
-      });
+      const result = await saveStoreMenuAction(tenant.slug, { items, categories });
+      if (!result.success) {
+        setError(result.error);
+        return;
+      }
+      setItems(result.items);
+      setIsSample(false);
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 3000);
     });
   };
 
   // Toggle item availability
-  const handleToggleAvailability = (id: string | number) => {
+  const handleToggleAvailability = (id: string) => {
     setItems((prev) =>
       prev.map((item) =>
         item.id === id ? { ...item, isAvailable: !item.isAvailable } : item
@@ -217,7 +110,7 @@ export function RestaurantMenuCustomizationView({
   };
 
   // Delete item
-  const handleDeleteItem = (id: string | number) => {
+  const handleDeleteItem = (id: string) => {
     if (confirm("Are you sure you want to delete this menu item?")) {
       setItems((prev) => prev.filter((item) => item.id !== id));
     }
@@ -235,16 +128,20 @@ export function RestaurantMenuCustomizationView({
       setItemBadge(item.badge || "");
       setItemDietary(item.dietary ? item.dietary.join(", ") : "");
       setItemAvailable(item.isAvailable ?? true);
+      setItemDiscountType(item.discountType ?? "");
+      setItemDiscountValue(item.discountValue?.toString() ?? "");
     } else {
       setEditingItem(null);
       setItemName("");
-      setItemCategory(categories[0] || "Craft Burgers");
+      setItemCategory(categories[0] || "");
       setItemPrice("");
       setItemDesc("");
       setItemImage("https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80");
       setItemBadge("");
       setItemDietary("");
       setItemAvailable(true);
+      setItemDiscountType("");
+      setItemDiscountValue("");
     }
     setIsModalOpen(true);
   };
@@ -257,6 +154,10 @@ export function RestaurantMenuCustomizationView({
       .split(",")
       .map((d) => d.trim())
       .filter(Boolean);
+    const discount = {
+      discountType: itemDiscountType || undefined,
+      discountValue: itemDiscountType ? parseFloat(itemDiscountValue) || 0 : undefined,
+    };
 
     if (editingItem) {
       setItems((prev) =>
@@ -272,6 +173,7 @@ export function RestaurantMenuCustomizationView({
                 badge: itemBadge || undefined,
                 dietary: dietaryArr.length > 0 ? dietaryArr : undefined,
                 isAvailable: itemAvailable,
+                ...discount,
               }
             : item
         )
@@ -287,6 +189,7 @@ export function RestaurantMenuCustomizationView({
         badge: itemBadge || undefined,
         dietary: dietaryArr.length > 0 ? dietaryArr : undefined,
         isAvailable: itemAvailable,
+        ...discount,
       };
       setItems((prev) => [newItem, ...prev]);
     }
@@ -371,7 +274,7 @@ export function RestaurantMenuCustomizationView({
           <button
             type="button"
             onClick={handleSaveMenu}
-            disabled={isSaving}
+            disabled={isSaving || !loaded}
             className="px-4 py-1.5 rounded-lg bg-lime-500 hover:bg-lime-400 text-black font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
           >
             {isSaving ? (
@@ -390,6 +293,17 @@ export function RestaurantMenuCustomizationView({
           </button>
         </div>
       </div>
+
+      {error && (
+        <div role="alert" className="p-3 text-xs rounded-lg bg-red-50 border border-red-200 text-red-700">
+          {error}
+        </div>
+      )}
+      {isSample && (
+        <div className="p-3 text-xs rounded-lg bg-amber-50 border border-amber-200 text-amber-800">
+          These are sample dishes, shown on your storefront for now. Edit or delete them, then press Save Changes to publish your own menu.
+        </div>
+      )}
 
       {/* Metrics Row */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -556,7 +470,7 @@ export function RestaurantMenuCustomizationView({
                           {item.name}
                         </h4>
                         <span className="font-mono font-bold text-xs sm:text-sm text-lime-700 flex-shrink-0">
-                          ${item.price.toFixed(2)}
+                          {currencySymbol} {item.price.toFixed(2)}
                         </span>
                       </div>
 
@@ -564,6 +478,14 @@ export function RestaurantMenuCustomizationView({
                         <span className="px-1.5 py-0.2 rounded text-[9px] font-semibold bg-zinc-100 border border-zinc-200 text-zinc-700">
                           {item.category}
                         </span>
+
+                        {item.discountType && (
+                          <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-red-50 border border-red-200 text-red-700">
+                            {item.discountType === "percentage"
+                              ? `${item.discountValue}% off`
+                              : `${currencySymbol} ${item.discountValue} off`}
+                          </span>
+                        )}
 
                         {item.badge && (
                           <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-lime-100 border border-lime-300 text-lime-800">
@@ -641,7 +563,7 @@ export function RestaurantMenuCustomizationView({
       {/* Add / Edit Dish Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-zinc-200 bg-white p-6 space-y-4 shadow-2xl">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-6 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
               <div className="flex items-center gap-2">
                 <Utensils className="w-4 h-4 text-lime-600" />
@@ -676,7 +598,7 @@ export function RestaurantMenuCustomizationView({
 
                 <div>
                   <label className="block text-xs font-medium text-zinc-700 mb-1">
-                    Price ($) *
+                    Price ({currencySymbol}) *
                   </label>
                   <input
                     type="number"
@@ -688,6 +610,43 @@ export function RestaurantMenuCustomizationView({
                     className="w-full px-3 py-1.5 rounded-lg bg-white border border-zinc-300 text-xs text-zinc-900 focus:outline-none focus:border-lime-500"
                   />
                 </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="discount-type" className="block text-xs font-medium text-zinc-700 mb-1">
+                    Discount (Optional)
+                  </label>
+                  <select
+                    id="discount-type"
+                    value={itemDiscountType}
+                    onChange={(e) => setItemDiscountType(e.target.value as DiscountType | "")}
+                    className="w-full px-3 py-1.5 rounded-lg bg-white border border-zinc-300 text-xs text-zinc-900 focus:outline-none focus:border-lime-500"
+                  >
+                    <option value="">No discount</option>
+                    <option value="percentage">Percentage off</option>
+                    <option value="fixed">Fixed amount off</option>
+                  </select>
+                </div>
+
+                {itemDiscountType && (
+                  <div>
+                    <label htmlFor="discount-value" className="block text-xs font-medium text-zinc-700 mb-1">
+                      {itemDiscountType === "percentage" ? "Percent off *" : `Amount off (${currencySymbol}) *`}
+                    </label>
+                    <input
+                      id="discount-value"
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      max={itemDiscountType === "percentage" ? 100 : itemPrice || undefined}
+                      required
+                      value={itemDiscountValue}
+                      onChange={(e) => setItemDiscountValue(e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-lg bg-white border border-zinc-300 text-xs text-zinc-900 focus:outline-none focus:border-lime-500"
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

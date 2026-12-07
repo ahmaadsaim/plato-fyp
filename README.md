@@ -61,7 +61,7 @@ The app uses a server-side authorization-code flow with PKCE, state, and OIDC no
 
 ## Database and migrations
 
-The authoritative schema is `lib/schema.sql`. It creates/updates users, tenants, theme overrides, and opaque revocable sessions. The migration is safe to rerun and is required both on a fresh database and when upgrading an existing installation.
+The authoritative schema is `lib/schema.sql`, described in [lib/SCHEMA.md](lib/SCHEMA.md). It covers accounts and sessions, stores, the theme catalog, menus, orders and payments. `npm run db:migrate` also seeds the `themes` table from `storefront/themes/`, so rerun it after adding or editing a theme. The migration is safe to rerun and is required both on a fresh database and when upgrading an existing installation.
 
 1. Create the PostgreSQL database (for example, `createdb plato`) and set `DATABASE_URL` in `.env.local` or the deployment environment.
 2. Apply all schema changes using `npm run db:migrate`. The script loads `.env.local` or `.env` automatically for local development; deployment environments should inject `DATABASE_URL` as a secret/environment variable.
@@ -118,10 +118,13 @@ themes/engine/       ThemeRenderer, SectionRenderer, and sectionRegistry
 
 ### Adding a theme
 
-1. Add the theme definition at `themes/<theme-id>/theme.json`.
-2. Define page sections in `themes/<theme-id>/pages/<page>.json`.
-3. Add or update reusable sections in `themes/sections/` and register them in `themes/engine/sectionRegistry.ts`.
-4. Inspect the result at `/demo/<theme-id>`.
+Themes are loaded from the `themes` table: `tokens` holds colours and fonts, `layout` holds the page sections.
+
+1. Add `metadata.json`, `tokens.json`, and `layout.json` under `storefront/themes/<theme-id>/`.
+2. Run `npm run db:migrate` to copy it into the database. It then appears in the theme picker.
+3. Inspect the result at `/demo/<theme-id>`.
+
+A theme can also be inserted straight into the table. Set `is_active = false` to hide one from the picker; stores already using it keep working. Rerunning the migration overwrites rows that have matching folders.
 
 ## Production tenant domains
 
