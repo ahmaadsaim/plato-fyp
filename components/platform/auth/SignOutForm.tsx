@@ -7,6 +7,9 @@ import { logoutAction } from "@/app/actions/auth";
 import { ProcessingScreen } from "@/components/ui/ProcessingScreen";
 import { TextureButton } from "@/components/ui/texture-button";
 
+/** "text" is a plain unstyled button; the rest are textured buttons. */
+type SignOutSize = "text" | "sm" | "default" | "lg" | "icon" | "icon-sm";
+
 function SignOutButton({
   children,
   className,
@@ -14,10 +17,18 @@ function SignOutButton({
 }: {
   children: ReactNode;
   className: string;
-  size: "sm" | "default" | "lg" | "icon" | "icon-sm";
+  size: SignOutSize;
 }) {
   const { pending } = useFormStatus();
   const compact = size === "icon" || size === "icon-sm";
+
+  if (size === "text") {
+    return (
+      <button type="submit" disabled={pending} aria-busy={pending} className={className}>
+        {pending ? "Signing out…" : children}
+      </button>
+    );
+  }
 
   return (
     <TextureButton
@@ -62,7 +73,7 @@ export function SignOutForm({
 }: {
   children: ReactNode;
   className: string;
-  size?: "sm" | "default" | "lg" | "icon" | "icon-sm";
+  size?: SignOutSize;
 }) {
   return (
     <form action={logoutAction}>
