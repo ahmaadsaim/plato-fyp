@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { AlertTriangle, Check, CheckCircle2, ImagePlus, Loader2, Sparkles, Wrench, X } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, ImagePlus, Loader2, Palette, Wrench, X } from "lucide-react";
 import { discardThemeAction, generateThemeAction, publishThemeAction } from "@/app/actions/themes";
 import type { ThemeSummary } from "@/lib/theme/types";
 import type { CheckReport } from "@/lib/theme/generate";
@@ -129,7 +129,9 @@ export function ThemeStudio({
     <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/50 p-0 sm:p-6" role="dialog" aria-modal="true" aria-label="Create a theme">
       <div className="flex w-full max-w-6xl flex-col overflow-hidden bg-white sm:rounded-3xl">
         <div className="flex items-center gap-3 border-b border-zinc-200 px-5 py-3">
-          <Sparkles className="h-4 w-4 text-lime-600" />
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-lime-100 text-lime-700">
+            <Palette className="h-4 w-4" strokeWidth={2} />
+          </span>
           <h2 className="mr-auto text-sm font-bold text-zinc-900">Create a theme from a reference</h2>
           <button type="button" onClick={close} aria-label="Close" className="rounded-full p-1.5 text-zinc-500 hover:bg-zinc-100 cursor-pointer">
             <X className="h-4 w-4" />
