@@ -1,15 +1,15 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useRef } from "react";
+import { Composer } from "./Composer";
 
 export interface AssistantRequest {
   prompt: string;
   /** A photo or PDF of a printed menu, when one was attached. */
   menuCard?: File;
+  /** A picture of a site or brand to make a theme from. */
+  reference?: File;
 }
-
-const SUGGESTIONS = ["Add a menu item", "Add many items from my menu card", "Design my store"];
-const THEME_SUGGESTION = "Create a theme from a reference";
 
 export function HomeView({
   userName,
@@ -18,7 +18,6 @@ export function HomeView({
   onAsk,
   onAddProduct,
   onChooseTheme,
-  onCreateTheme,
 }: {
   userName: string;
   storeName: string;
@@ -26,17 +25,8 @@ export function HomeView({
   onAsk: (request: AssistantRequest) => void;
   onAddProduct: () => void;
   onChooseTheme: () => void;
-  /** Opens the theme studio, with the reference picture when one was attached. */
-  onCreateTheme: (reference?: File) => void;
 }) {
-  const [prompt, setPrompt] = useState("");
-  const [menuCard, setMenuCard] = useState<File | undefined>(undefined);
-  const fileRef = useRef<HTMLInputElement>(null);
   const cardFileRef = useRef<HTMLInputElement>(null);
-  const referenceRef = useRef<HTMLInputElement>(null);
-  const canAsk = prompt.trim() !== "" || !!menuCard;
-
-  const ask = (text = prompt) => onAsk({ prompt: text.trim(), menuCard });
 
   return (
     <div className="max-w-4xl mx-auto pt-16 pb-12">
@@ -54,96 +44,14 @@ export function HomeView({
         </a>
       </h1>
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (canAsk) ask();
-        }}
-        className="mt-10 max-w-2xl mx-auto rounded-3xl border border-zinc-200 bg-white p-4 shadow-sm focus-within:border-lime-500 transition-colors"
-      >
-        <textarea
-          value={prompt}
-          onChange={(e) => setPrompt(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              if (canAsk) ask();
-            }
-          }}
-          rows={2}
-          aria-label="Ask the assistant"
+      <div className="mt-10 max-w-2xl mx-auto">
+        <Composer
           placeholder="Help me get started"
-          className="w-full resize-none bg-transparent px-2 py-1 text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none"
+          onAddProduct={onAddProduct}
+          onSubmit={({ prompt, file, kind }) =>
+            onAsk({ prompt, menuCard: kind === "menu" ? file : undefined, reference: kind === "reference" ? file : undefined })
+          }
         />
-        <div className="flex items-center justify-between gap-3 pt-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="px-3 py-1.5 rounded-full border border-zinc-200 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 cursor-pointer whitespace-nowrap"
-            >
-              Attach menu card
-            </button>
-            <button
-              type="button"
-              onClick={() => referenceRef.current?.click()}
-              className="px-3 py-1.5 rounded-full border border-zinc-200 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 cursor-pointer whitespace-nowrap"
-            >
-              Attach design reference
-            </button>
-            {menuCard && (
-              <button
-                type="button"
-                onClick={() => setMenuCard(undefined)}
-                title="Remove"
-                className="truncate text-xs text-zinc-500 hover:text-red-600 cursor-pointer"
-              >
-                {menuCard.name} ×
-              </button>
-            )}
-            <input
-              ref={referenceRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              hidden
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) onCreateTheme(file);
-                e.target.value = "";
-              }}
-            />
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*,application/pdf"
-              hidden
-              onChange={(e) => {
-                setMenuCard(e.target.files?.[0]);
-                e.target.value = "";
-              }}
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={!canAsk}
-            className="px-4 py-1.5 rounded-full bg-zinc-900 text-white text-xs font-bold cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-          >
-            Ask
-          </button>
-        </div>
-      </form>
-
-      <div className="mt-3 flex flex-wrap justify-center gap-2">
-        {[...SUGGESTIONS, THEME_SUGGESTION].map((suggestion) => (
-          <button
-            key={suggestion}
-            type="button"
-            onClick={() => (suggestion === THEME_SUGGESTION ? onCreateTheme() : ask(suggestion))}
-            className="px-3 py-1.5 rounded-full border border-zinc-200 bg-white text-xs text-zinc-600 hover:text-zinc-900 hover:border-zinc-300 cursor-pointer"
-          >
-            {suggestion}
-          </button>
-        ))}
       </div>
 
       <h2 className="mt-16 mb-4 text-sm font-semibold text-zinc-900">Start building your store</h2>

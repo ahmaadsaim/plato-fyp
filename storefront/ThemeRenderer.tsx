@@ -117,6 +117,8 @@ export function ThemeRenderer({
   return (
     <div
       id="theme-root"
+      data-shape={theme.tokens.style?.shape}
+      data-headings={theme.tokens.style?.headings}
       style={cssVariables}
       className={`theme-container ${fontVariables} min-h-screen w-full transition-colors duration-300 ${className}`}
     >

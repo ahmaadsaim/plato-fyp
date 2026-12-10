@@ -86,6 +86,8 @@ export interface ThemeTokens {
   shadows?: ThemeShadowTokens;
   layout?: ThemeLayoutTokens;
   animation?: ThemeAnimationTokens;
+  /** Corner style and heading letters a generated theme asks for. */
+  style?: { shape?: string; headings?: string };
 }
 
 export interface ThemeMetadata {
