@@ -25,7 +25,11 @@ export type AssistantCard =
       week: { revenue: number; orders: number; average: number };
       waiting: number;
       days: { label: string; revenue: number }[];
-    };
+    }
+  | MenuCard;
+
+/** Dishes read from a menu card, waiting for the owner to confirm them. */
+export type MenuCard = { type: "menu"; symbol: string; items: { name: string; description: string; price: number; category: string }[] };
 
 export interface AiTool {
   name: string;
