@@ -305,7 +305,6 @@ export function DashboardView({
                 }}
                 onAddProduct={() => openEditor("new")}
                 onChooseTheme={() => navigate("restaurant-theme")}
-                onCreateTheme={(file) => setStudio({ file })}
               />
             ) : (
               <NewRestaurantOnboarding
@@ -451,6 +450,7 @@ export function DashboardView({
         {assistantOpen && !isThemeEditor && (
           <AssistantPanel
             storeName={selectedTenant?.name ?? ""}
+            storeSlug={selectedTenant?.slug ?? ""}
             request={assistantRequest}
             onRequestHandled={() => setAssistantRequest(null)}
             onClose={() => setAssistantOpen(false)}

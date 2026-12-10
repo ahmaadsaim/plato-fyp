@@ -7,6 +7,8 @@ import type { CheckReport } from "@/lib/theme/generate";
 import type { ThemeSummary } from "@/lib/theme/types";
 import type { AssistantRequest } from "./HomeView";
 import { ThemeThumbnail } from "./ThemeThumbnail";
+import { Composer } from "./Composer";
+import { shrinkImage } from "./shrinkImage";
 
 type Intent = "bulk" | "design" | "item" | "other";
 
@@ -70,6 +72,7 @@ function load(): Exchange[] {
 /** The assistant, as a panel beside the page. Answers appear as they are written. */
 export function AssistantPanel({
   storeName,
+  storeSlug,
   request,
   onRequestHandled,
   onClose,
@@ -80,6 +83,8 @@ export function AssistantPanel({
   onTryTheme,
 }: {
   storeName: string;
+  /** The store the assistant looks things up for (orders, sales, menu). */
+  storeSlug: string;
   /** A question to answer as soon as the panel is open. Each one has its own `nonce`. */
   request: (AssistantRequest & { nonce: number }) | null;
   /** Called once the question has been taken, so it is never answered a second time. */
@@ -94,7 +99,6 @@ export function AssistantPanel({
 }) {
   const [history, setHistory] = useState<Exchange[]>(load);
   const [wide, setWide] = useState(false);
-  const [text, setText] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const handled = useRef<number | null>(null);
   const busy = history.some((e) => e.pending);
@@ -114,9 +118,9 @@ export function AssistantPanel({
 
   const answer = async (asked: AssistantRequest) => {
     const id = `${Date.now()}`;
-    const prompt = asked.prompt || "Here is my menu card";
+    const prompt = asked.prompt || (asked.reference ? "Make a theme that looks like my picture" : "Here is my menu card");
     const past = history.filter((e) => !e.pending && !e.error).map((e) => ({ prompt: e.prompt, text: e.text }));
-    setHistory((current) => [...current, { id, prompt, attachment: asked.menuCard?.name, text: "", pending: true }].slice(-KEEP));
+    setHistory((current) => [...current, { id, prompt, attachment: (asked.menuCard ?? asked.reference)?.name, text: "", pending: true }].slice(-KEEP));
 
     const fallback = () => {
       const reply = REPLIES[detectIntent(asked)];
@@ -125,10 +129,18 @@ export function AssistantPanel({
 
     try {
       const message = asked.menuCard ? `${prompt} (a photo of my menu card is attached; you cannot read it yet)` : prompt;
+      let image: string | undefined;
+      if (asked.reference) {
+        try {
+          image = await shrinkImage(asked.reference);
+        } catch {
+          return patch(id, (e) => ({ ...e, pending: false, error: true, text: "That file could not be read as a picture. Try a PNG or JPG." }), true);
+        }
+      }
       const response = await fetch("/api/assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ storeName, history: past, message }),
+        body: JSON.stringify({ storeName, storeSlug, history: past, message, image }),
       });
       // 503: no AI is set up on the server.
       if (response.status === 503 || !response.body) return fallback();
@@ -316,33 +328,16 @@ export function AssistantPanel({
         <div ref={end} />
       </div>
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!text.trim() || busy) return;
-          void answer({ prompt: text.trim() });
-          setText("");
-        }}
-        className="m-3 flex items-end gap-2 rounded-2xl border border-zinc-200 p-2 focus-within:border-lime-500"
-      >
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              e.currentTarget.form?.requestSubmit();
-            }
-          }}
-          rows={2}
-          aria-label="Message the assistant"
-          placeholder="Ask the assistant"
-          className="w-full resize-none bg-transparent px-2 py-1 text-sm focus:outline-none"
+      <div className="p-3">
+        <Composer
+          busy={busy}
+          menuOpensUp
+          onAddProduct={onAddProduct}
+          onSubmit={({ prompt, file, kind }) =>
+            void answer({ prompt, menuCard: kind === "menu" ? file : undefined, reference: kind === "reference" ? file : undefined })
+          }
         />
-        <button type="submit" disabled={!text.trim() || busy} className="rounded-full bg-zinc-900 px-3.5 py-1.5 text-xs font-bold text-white disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed">
-          Send
-        </button>
-      </form>
+      </div>
     </aside>
   );
 }

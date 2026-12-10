@@ -1,15 +1,18 @@
 import { pool } from "@/lib/db";
-import { AiError, getAiConfig, streamChat } from "./openai";
+import { AiError, getAiConfig, streamChat, type Message } from "./openai";
+import { runTool, toolSpecs, type ToolContext } from "./tools";
 
 export type AssistantAction = "product" | "theme";
 
-const DAILY_LIMIT = () => Number(process.env.AI_CHAT_DAILY_LIMIT) || 40;
-const MAX_OUTPUT_TOKENS = () => Number(process.env.AI_CHAT_MAX_OUTPUT_TOKENS) || 300;
+const DAILY_LIMIT = () => Number(process.env.AI_CHAT_DAILY_LIMIT) || 60;
+const MAX_OUTPUT_TOKENS = () => Number(process.env.AI_CHAT_MAX_OUTPUT_TOKENS) || 500;
 
 // Short on purpose: it is sent with every message.
-const SYSTEM_PROMPT = `You are the helper inside Plato, a website builder for restaurants. Answer in 1-3 short, friendly sentences, plain words.
-You cannot change menus or settings yet; you explain and point to the right place.
-If the owner wants a new store design, tell them to describe it, for example: "make a theme like a classic burger chain".`;
+const SYSTEM_PROMPT = `You are the helper inside Plato, a website builder for restaurants. Answer in plain, friendly words, short unless a list is needed.
+You have tools that look up this store's real orders, sales, menu and settings. For any question about them, call the right tool first and answer ONLY from what it returns. Never invent numbers, names or orders. If a tool returns nothing, say so.
+Money: write the amount with the currency symbol the tool gives. Dates: say them simply ("today", "2 hours ago").
+You cannot change anything yet; you explain and point to the right place (Sales, Products, Theme & Design, Integrations).
+If the owner wants a new store design, tell them to describe it, for example: "make a theme like a classic burger chain", or to attach a picture with the + button.`;
 
 /** What an answer should offer as a button, judged from the owner's words. */
 export function suggestAction(message: string): AssistantAction | undefined {
@@ -32,12 +35,12 @@ export function wantsNewTheme(message: string): boolean {
 
 /** Answers one message piece by piece. */
 export async function streamAnswer(
-  userId: string,
-  storeName: string,
+  context: ToolContext,
   history: { prompt: string; text: string }[],
   message: string,
-  onToken: (piece: string) => void
+  hooks: { onToken: (piece: string) => void; onStep: (text: string) => void }
 ): Promise<string> {
+  const { userId, storeName } = context;
   const config = getAiConfig();
   if (!config) throw new AiError("The AI is not set up yet.");
 
@@ -49,21 +52,43 @@ export async function streamAnswer(
     throw new AiError("You have reached today's limit for the assistant. Please try again tomorrow.");
   }
 
-  const messages = [
-    { role: "system" as const, content: `${SYSTEM_PROMPT}\nThe store is called "${storeName.slice(0, 60)}".` },
+  const messages: Message[] = [
+    { role: "system", content: `${SYSTEM_PROMPT}\nThe store is called "${storeName.slice(0, 60)}". Now: ${new Date().toISOString()}.` },
     ...history.slice(-3).flatMap((e) => [
       { role: "user" as const, content: e.prompt.slice(0, 300) },
-      { role: "assistant" as const, content: e.text.slice(0, 300) },
+      { role: "assistant" as const, content: e.text.slice(0, 600) },
     ]),
-    { role: "user" as const, content: message.slice(0, 500) },
+    { role: "user", content: message.slice(0, 500) },
   ];
 
+  let promptTokens = 0;
+  let completionTokens = 0;
   try {
-    const answer = await streamChat(config, messages, MAX_OUTPUT_TOKENS(), onToken);
+    let text = "";
+    // The model may look things up a few times (orders, then the menu) before it answers.
+    for (let round = 0; round < 4; round++) {
+      const answer = await streamChat(config, messages, MAX_OUTPUT_TOKENS(), hooks.onToken, round < 3 ? toolSpecs() : undefined);
+      promptTokens += answer.promptTokens;
+      completionTokens += answer.completionTokens;
+      if (!answer.toolCalls.length) {
+        text = answer.text;
+        break;
+      }
+      messages.push({
+        role: "assistant",
+        content: answer.text || null,
+        tool_calls: answer.toolCalls.map((call) => ({ id: call.id, type: "function", function: { name: call.name, arguments: call.arguments } })),
+      });
+      for (const call of answer.toolCalls) {
+        const { result, step } = await runTool(context, call.name, call.arguments);
+        hooks.onStep(step);
+        messages.push({ role: "tool", tool_call_id: call.id, content: result });
+      }
+    }
     await pool
-      .query("INSERT INTO ai_theme_runs (user_id, model, prompt_tokens, completion_tokens, succeeded, kind) VALUES ($1, $2, $3, $4, TRUE, 'chat')", [userId, config.model, answer.promptTokens, answer.completionTokens])
+      .query("INSERT INTO ai_theme_runs (user_id, model, prompt_tokens, completion_tokens, succeeded, kind) VALUES ($1, $2, $3, $4, TRUE, 'chat')", [userId, config.model, promptTokens, completionTokens])
       .catch((e) => console.error("[assistant] usage not saved:", e.message));
-    return answer.text.trim();
+    return text.trim();
   } catch (error) {
     await pool.query("INSERT INTO ai_theme_runs (user_id, model, succeeded, kind) VALUES ($1, $2, FALSE, 'chat')", [userId, config.model]).catch(() => {});
     throw error;
