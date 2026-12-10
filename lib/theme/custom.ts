@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { pool } from "@/lib/db";
 import { askJson, getAiConfig, AiError, type Message } from "@/lib/ai/openai";
 import { loadTheme } from "./repository";
-import { buildTheme, checkTheme, DESIGNS, toIdea, type AiThemeIdea, type CheckReport } from "./generate";
+import { buildTheme, checkTheme, BASE_THEME, toIdea, type AiThemeIdea, type CheckReport } from "./generate";
 import { checkIdea, themeIdeaJsonSchema } from "./schema";
 
 /** Themes owners make, publish and share. Everything here acts only on the signed-in owner's themes. */
@@ -15,22 +15,21 @@ const MAX_OUTPUT_TOKENS = () => Number(process.env.AI_THEME_MAX_OUTPUT_TOKENS) |
 const IMAGE_DETAIL = () => (process.env.AI_THEME_IMAGE_DETAIL === "low" ? "low" : "high");
 
 /**
- * The instructions for the theme maker. The structure (pages, sections) always comes from one of four
- * built-in designs, so the AI's job is to choose well and then make that design feel like the reference.
- * The answer format is the Zod schema in schema.ts, written out as JSON Schema.
+ * The instructions for the theme maker. The AI is the designer: it thinks through the page, then decides
+ * every part of it. The storefront draws whatever it decides. The answer format is the Zod schema in
+ * schema.ts, written out as JSON Schema.
  */
-const themePrompt = () => `You are a senior brand and web designer making a restaurant website theme from a reference (a picture and/or a description such as a brand name).
+const themePrompt = () => `You are a senior brand and web designer. Design a restaurant website home page from a reference (a picture and/or a description such as a brand name).
 Answer with ONE JSON object that matches this JSON Schema exactly (every field required, no extra fields, no text outside the JSON):
 ${themeIdeaJsonSchema()}
 
-HOW TO CHOOSE (this is what makes the result good):
-- design = the layout closest to the reference. crunch: bold fast-food or fried-chicken chains, big colour blocks, stripes, loud buttons. maison: fine dining, steakhouse, bistro, elegant serif, thin lines, lots of space. street: street food, tacos, pizza by the slice, thick black outlines, hard shadows, playful. bloom: bakery, cafe, brunch, desserts, juice, soft rounded pastel shapes.
-- shape: sharp = square, serious or brutal; soft = friendly everyday; round = very rounded and playful (bakery, kids, juice). Use keep only if the design's own corners already match.
-- headings: upper for bold chains and street food; normal for elegant, calm or cosy brands; keep if unsure.
-- fonts: oswald or archivo = condensed bold; cormorant or fraunces = elegant serif; grotesk or system = clean modern. Pick the heading font that matches the reference's lettering.
-- colors: real hex values taken from the reference's actual palette, not generic ones. primary is the signature colour. background is its main page colour (white, cream, or a dark tone if the brand is dark). surface must differ clearly from background. text must have strong contrast with background, card and surface. buttonText must read clearly on button.
-- Two different references must end up with different colours, fonts, shape and wording, even if they share a design.
-- copy: real, appetising, specific wording about the kind of food, in a confident brand voice. If a brand is named, take inspiration from its style, colours and mood but NEVER use its name, logo, slogans or trademarks. Names must be original.`;
+HOW TO DESIGN (this is what makes the result good):
+- Start with "thinking": study the reference and describe the page top to bottom as the visitor sees it. How is the header built, where is the logo, how many buttons are there and what do they say? Is there a search box, a delivery or pick-up switch (use two header buttons for that), a cart button? How big is the hero, what shape is its picture? How are the dishes shown? Then make every field below match what you described.
+- Copy the reference's STRUCTURE closely: header layout, number and wording of buttons, hero style, how categories and dishes are presented, the order of sections. Two different references must give clearly different pages.
+- colors: real hex values from the reference's palette. primary is the signature colour you see most (a strongly orange brand is orange, not yellow). background is the main page colour. surface differs clearly from background. text has strong contrast with background, card and surface. buttonText reads clearly on button.
+- shape: sharp = square corners; soft = friendly; round = very rounded. headings: upper for bold chains; normal for calm or elegant brands.
+- fonts: oswald or archivo = condensed bold; cormorant or fraunces = elegant serif; grotesk or system = clean modern.
+- Write real, appetising, specific wording about the kind of food. If a brand is named, take its style and mood but NEVER use its name, logo, slogans or trademarks. Names must be original.`;
 
 const slug = (text: string) =>
   text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 28) || "theme";
@@ -137,7 +136,7 @@ async function createTheme(
 
 /** Builds a theme from the AI's idea, checks it on every page and saves it as the owner's private draft. */
 async function saveDraft(user: { id: string; name: string }, idea: AiThemeIdea): Promise<GeneratedTheme> {
-  const base = await loadTheme(DESIGNS[idea.design]);
+  const base = await loadTheme(BASE_THEME);
   const themeId = `${slug(idea.names[0])}-${randomBytes(2).toString("hex")}`;
   const built = buildTheme(base, idea, themeId);
   const { tokens, layout, report } = checkTheme(built.tokens, built.layout, idea.trimmed);

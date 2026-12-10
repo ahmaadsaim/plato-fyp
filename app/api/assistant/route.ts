@@ -1,6 +1,6 @@
 import { getCurrentUser } from "@/lib/auth";
 import { AiError, getAiConfig } from "@/lib/ai/openai";
-import { streamAnswer, suggestAction, wantsNewTheme } from "@/lib/ai/assistant";
+import { answerMenuPhoto, streamAnswer, suggestAction, wantsNewTheme } from "@/lib/ai/assistant";
 import { createThemeFromBrief, createThemeFromReference, CustomThemeError } from "@/lib/theme/custom";
 import { getThemeSummary } from "@/lib/theme/repository";
 import { getTenantBySlugForUser } from "@/lib/tenant/repository";
@@ -22,10 +22,13 @@ export async function POST(request: Request) {
     message?: string;
     /** A reference picture (data URL) to make a theme from. */
     image?: string;
+    /** A photo of a menu card (data URL), to read the dishes from. */
+    menuImage?: string;
   } | null;
   const message = body?.message?.trim().slice(0, 500) ?? "";
   const image = typeof body?.image === "string" ? body.image : undefined;
-  if (!message && !image) return Response.json({ error: "Empty message" }, { status: 400 });
+  const menuImage = typeof body?.menuImage === "string" ? body.menuImage : undefined;
+  if (!message && !image && !menuImage) return Response.json({ error: "Empty message" }, { status: 400 });
   // The panel falls back to its built-in replies when the AI is not set up.
   if (!getAiConfig()) return Response.json({ error: "not-configured" }, { status: 503 });
 
@@ -39,7 +42,11 @@ export async function POST(request: Request) {
       const send = (line: object) => controller.enqueue(encoder.encode(`${JSON.stringify(line)}\n`));
       const hooks = { onStep: (text: string) => send({ t: "step", text }), onToken: (text: string) => send({ t: "token", text }), onCard: (card: object) => send({ t: "card", card }) };
       try {
-        if (image || wantsNewTheme(message)) {
+        if (menuImage) {
+          if (!tenant) throw new AiError("Open your store first, then try again.");
+          await answerMenuPhoto({ userId: user.id, tenantId: tenant.id }, menuImage, message, hooks);
+          send({ t: "done" });
+        } else if (image || wantsNewTheme(message)) {
           const made = image ? await createThemeFromReference(user, image, message, hooks) : await createThemeFromBrief(user, message, hooks);
           const theme = await getThemeSummary(made.themeId, user.id);
           send({ t: "done", theme: theme && { ...made, summary: theme } });

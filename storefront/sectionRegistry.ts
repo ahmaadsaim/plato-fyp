@@ -11,6 +11,7 @@ import { maison } from "./designs/maison";
 import { street } from "./designs/street";
 import { bloom } from "./designs/bloom";
 import { pageSections } from "./designs/pages";
+import { flex } from "./designs/flex";
 
 /**
  * Global section registry mapping JSON section "type" strings
@@ -38,6 +39,7 @@ const designs = {
   maison: { ...maison, ...pageSections.maison },
   street: { ...street, ...pageSections.street },
   bloom: { ...bloom, ...pageSections.bloom },
+  flex,
 } as unknown as Record<string, SectionRegistry>;
 
 /**

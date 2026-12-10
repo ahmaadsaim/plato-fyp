@@ -1,20 +1,16 @@
 import { contrast, HEX, makeReadable, mix, readableOn } from "./color";
 import type { SectionConfig, ThemeLayoutJson, ThemeTokens } from "./types";
-import { HEADINGS, SHAPES, type DesignName, type ThemeIdeaJson } from "./schema";
+import { buildFlexLayout } from "./flex";
+import { HEADINGS, SHAPES, type DesignSpec, type ThemeIdeaJson } from "./schema";
 
 /**
  * Turns what the AI saw in a reference image into a theme, and checks the result.
- * The AI only picks a design, colours, fonts and a few words; everything structural comes from
- * one of the built-in designs, so a generated theme always has every page.
+ * The AI designs the page itself (header, hero, categories, dish cards, promo, footer, section order).
+ * The flexible design draws whatever it decided, so a generated theme always has every page.
  */
 
-/** The built-in designs a generated theme can be based on, and the theme each one is copied from. */
-export const DESIGNS = {
-  crunch: "crunch-counter",
-  maison: "maison-table",
-  street: "street-pop",
-  bloom: "daily-bloom",
-} as const;
+/** Spacing, radius and shadow values a generated theme starts from. */
+export const BASE_THEME = "crunch-counter";
 
 export const FONT_STACKS: Record<string, string> = {
   oswald: "var(--font-oswald), Impact, sans-serif",
@@ -35,18 +31,16 @@ export const REQUIRED_PAGES: Record<string, string[]> = {
 const COLOR_KEYS = ["background", "surface", "card", "text", "mutedText", "border", "primary", "secondary", "accent", "button", "buttonText"] as const;
 type ColorKey = (typeof COLOR_KEYS)[number];
 
-export type { DesignName } from "./schema";
-
 /** What the AI decided, checked by the Zod schema in schema.ts, in the names the builder uses. */
 export interface AiThemeIdea {
-  design: DesignName;
+  /** The page design the AI decided. */
+  spec: DesignSpec;
   names: string[];
   description: string;
   bestFor: string;
   mood: string[];
   colors: Partial<Record<ColorKey, string>>;
   fonts: { heading: string; body: string };
-  copy: { announcement?: string; heroBadge?: string; heroTitle?: string; heroSubtitle?: string; promoHeadline?: string };
   /** Corner style: "keep" leaves the design's own corners. */
   shape: (typeof SHAPES)[number];
   /** Heading letters: "keep" leaves the design's own. */
@@ -60,17 +54,16 @@ export interface AiThemeIdea {
 /** A checked answer from the AI as the idea the builder uses. */
 export function toIdea(json: ThemeIdeaJson): AiThemeIdea {
   return {
-    design: json.design,
+    spec: json,
     names: json.names,
     description: json.description,
     bestFor: json.best_for,
     mood: json.mood,
     colors: json.colors,
     fonts: json.fonts,
-    copy: json.copy,
     shape: json.shape,
     headings: json.headings,
-    analysis: json.analysis,
+    analysis: json.thinking,
     trimmed: false,
   };
 }
@@ -79,12 +72,12 @@ type Colors = Record<string, string>;
 
 /** A copy of the base design's tokens and pages, in the colours, fonts and words the AI chose. */
 export function buildTheme(
-  base: { tokens: ThemeTokens; layout?: ThemeLayoutJson },
+  base: { tokens: ThemeTokens },
   idea: AiThemeIdea,
   themeId: string
 ): { tokens: ThemeTokens; layout: ThemeLayoutJson } {
   const tokens = JSON.parse(JSON.stringify(base.tokens)) as ThemeTokens;
-  const layout = JSON.parse(JSON.stringify(base.layout ?? { themeId, templates: {}, pages: {} })) as ThemeLayoutJson;
+  const layout = buildFlexLayout(idea.spec, themeId);
   const colors = tokens.colors as Colors;
   const pick = (key: ColorKey, fallback: string) => idea.colors[key] ?? fallback;
 
@@ -123,17 +116,6 @@ export function buildTheme(
 
   // Corners and heading letters are applied by the page (see globals.css), so one design can look quite different.
   tokens.style = { shape: idea.shape, headings: idea.headings };
-
-  layout.themeId = themeId;
-  const setting = (type: string, field: string, value?: string) => {
-    if (!value) return;
-    for (const section of layout.pages.home ?? []) if (section.type === type) section.settings = { ...section.settings, [field]: value };
-  };
-  setting("navbar", "announcementText", idea.copy.announcement);
-  setting("hero", "badge", idea.copy.heroBadge);
-  setting("hero", "title", idea.copy.heroTitle);
-  setting("hero", "subtitle", idea.copy.heroSubtitle);
-  setting("promo", "headline", idea.copy.promoHeadline);
 
   return { tokens, layout };
 }
@@ -177,7 +159,7 @@ export function checkTheme(tokensIn: ThemeTokens, layoutIn: ThemeLayoutJson, tri
   const variants = new Set(
     Object.values(layout.pages ?? {}).flatMap((sections) => sections.map((s) => s.settings?.variant as string | undefined).filter(Boolean))
   );
-  const knownDesign = variants.size === 1 && Object.hasOwn(DESIGNS, [...variants][0] as string);
+  const knownDesign = variants.size === 1 && variants.has("flex");
   add("design", "Every page uses the same design", knownDesign ? "pass" : "warn");
 
   // 5. Colours.
