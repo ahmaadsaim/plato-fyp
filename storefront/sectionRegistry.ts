@@ -10,6 +10,7 @@ import { crunch } from "./designs/crunch";
 import { maison } from "./designs/maison";
 import { street } from "./designs/street";
 import { bloom } from "./designs/bloom";
+import { pageSections } from "./designs/pages";
 
 /**
  * Global section registry mapping JSON section "type" strings
@@ -24,13 +25,20 @@ export const sectionRegistry: SectionRegistry = {
   products: ProductGridSection as unknown as ComponentType<SectionComponentProps<Record<string, unknown>>>,
   promo: PromoSection as unknown as ComponentType<SectionComponentProps<Record<string, unknown>>>,
   footer: FooterSection as unknown as ComponentType<SectionComponentProps<Record<string, unknown>>>,
+  // The product and checkout pages: the neutral kit unless a design draws its own.
+  ...(pageSections.classic as unknown as SectionRegistry),
 };
 
 /**
  * Full designs: a theme picks one with `"variant"` in a section's settings,
  * and that section is drawn by the design's own component instead.
  */
-const designs = { crunch, maison, street, bloom } as unknown as Record<string, SectionRegistry>;
+const designs = {
+  crunch: { ...crunch, ...pageSections.crunch },
+  maison: { ...maison, ...pageSections.maison },
+  street: { ...street, ...pageSections.street },
+  bloom: { ...bloom, ...pageSections.bloom },
+} as unknown as Record<string, SectionRegistry>;
 
 /**
  * Component lookup from the section registry.

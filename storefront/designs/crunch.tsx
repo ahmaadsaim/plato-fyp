@@ -8,6 +8,7 @@ import {
   addressLine, bodyFont, c, CartButton, categoryAnchor, groupMenu, headingFont, Logo, navLinks,
   Photo, scrollTo, useDish, type NavbarSettings,
 } from "./shared";
+import { useHomePrefix } from "@/storefront/PageContext";
 
 type Props = SectionComponentProps<Record<string, string>>;
 
@@ -21,6 +22,7 @@ function Stripes({ className = "h-3" }: { className?: string }) {
 
 function Navbar({ settings, restaurant }: SectionComponentProps<NavbarSettings>) {
   const s = settings ?? {};
+  const home = useHomePrefix();
   return (
     <header className="sticky top-0 z-40 w-full" style={{ background: c.card, color: c.text, fontFamily: bodyFont }}>
       {s.showAnnouncement !== false && (
@@ -29,12 +31,12 @@ function Navbar({ settings, restaurant }: SectionComponentProps<NavbarSettings>)
         </p>
       )}
       <div className={`${wrap} flex h-18 items-center gap-6`}>
-        <a href="#" className="flex items-center gap-3 shrink-0">
+        <a href={home || "#"} className="flex items-center gap-3 shrink-0">
           <Logo restaurant={restaurant} className="h-11 w-11 rounded-full" style={{ background: c.primary, color: c.onButton }} />
           <span className="text-2xl leading-none" style={tall}>{restaurant.name}</span>
         </a>
         <nav className="hidden lg:flex items-center gap-7 text-lg" style={tall}>
-          {navLinks(s).map((link) => (
+          {navLinks(s, home).map((link) => (
             <a key={link.field} href={link.href} className="hover:opacity-60"><T field={link.field}>{link.label}</T></a>
           ))}
         </nav>

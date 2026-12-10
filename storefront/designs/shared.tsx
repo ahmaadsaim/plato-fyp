@@ -1,15 +1,16 @@
 "use client";
 
 /** What every full design needs: theme colours, cart behaviour, menu grouping and small pieces. */
-import React, { useState } from "react";
+import React, { useContext, useState } from "react";
 import { ShoppingBag } from "lucide-react";
 import MediaImage from "@/components/ui/MediaImage";
 import { imageUrl } from "@/lib/media/url";
 import { formatPrice as fallbackPrice } from "@/lib/theme/resolveData";
 import type { CategoryData, ProductData, RestaurantData } from "@/lib/theme/types";
-import ProductModal from "@/storefront/components/product-modal";
+import { useRouter } from "next/navigation";
 import { useStoreSafe } from "@/storefront/context/StoreContext";
-import type { Product } from "@/storefront/types/store";
+import { InlineEdit } from "@/storefront/EditableText";
+import { useHomePrefix, useStoreHref } from "@/storefront/PageContext";
 
 /** Theme colours as CSS values, so the editor's colour pickers reach every design. */
 export const c = {
@@ -48,11 +49,14 @@ export function groupMenu(products: ProductData[], categories: CategoryData[]) {
   return groups.filter((group) => group.items.length);
 }
 
-/** Adding to the cart and opening a dish, the same in every design. */
+/** Adding to the cart and opening a dish's page, the same in every design. */
 export function useDish(product: ProductData, currency: string) {
   const store = useStoreSafe();
+  const router = useRouter();
+  const href = useStoreHref();
+  // In the theme editor's preview a click selects text instead of leaving the page.
+  const inEditor = useContext(InlineEdit) !== null;
   const [added, setAdded] = useState(false);
-  const [isOpen, setOpen] = useState(false);
   const soldOut = product.available === false;
   const format = (amount: number) => (store ? store.formatPrice(amount) : fallbackPrice(amount, currency));
 
@@ -61,7 +65,7 @@ export function useDish(product: ProductData, currency: string) {
     added,
     price: format(product.price),
     originalPrice: product.originalPrice === undefined ? null : format(product.originalPrice),
-    open: () => !soldOut && setOpen(true),
+    open: () => !soldOut && !inEditor && router.push(href(`/product/${product.id}`)),
     add: (event: React.MouseEvent) => {
       event.stopPropagation();
       if (soldOut || !store) return;
@@ -79,8 +83,8 @@ export function useDish(product: ProductData, currency: string) {
       setAdded(true);
       setTimeout(() => setAdded(false), 1500);
     },
-    // The dialog is outside the card, so clicks in it do not reopen it.
-    modal: isOpen ? <ProductModal product={product as unknown as Product} onClose={() => setOpen(false)} /> : null,
+    /** Kept so the designs need no change: the dish now opens as its own page. */
+    modal: null as React.ReactNode,
   };
 }
 
@@ -156,11 +160,11 @@ export interface NavbarSettings {
   infoLink?: string;
 }
 
-export function navLinks(s: NavbarSettings) {
+export function navLinks(s: NavbarSettings, home = "") {
   return [
-    { field: "categoriesLink", href: "#categories-section", label: s.categoriesLink ?? "Categories" },
-    { field: "menuLink", href: "#menu-section", label: s.menuLink ?? "Menu" },
-    { field: "offersLink", href: "#promo-section", label: s.offersLink ?? "Offers" },
-    { field: "infoLink", href: "#footer-section", label: s.infoLink ?? "Visit" },
+    { field: "categoriesLink", href: `${home}#categories-section`, label: s.categoriesLink ?? "Categories" },
+    { field: "menuLink", href: `${home}#menu-section`, label: s.menuLink ?? "Menu" },
+    { field: "offersLink", href: `${home}#promo-section`, label: s.offersLink ?? "Offers" },
+    { field: "infoLink", href: `${home}#footer-section`, label: s.infoLink ?? "Visit" },
   ];
 }

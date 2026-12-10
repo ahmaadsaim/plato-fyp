@@ -8,6 +8,7 @@ import {
   addressLine, bodyFont, c, CartButton, categoryAnchor, groupMenu, headingFont, Logo, navLinks,
   Photo, scrollTo, useDish, type NavbarSettings,
 } from "./shared";
+import { useHomePrefix } from "@/storefront/PageContext";
 
 type Props = SectionComponentProps<Record<string, string>>;
 
@@ -26,7 +27,8 @@ function Rule() {
 
 function Navbar({ settings, restaurant }: SectionComponentProps<NavbarSettings>) {
   const s = settings ?? {};
-  const links = navLinks(s);
+  const home = useHomePrefix();
+  const links = navLinks(s, home);
   const side = (half: typeof links) => (
     <nav className={`hidden lg:flex items-center gap-10 ${caps}`}>
       {half.map((link) => (
@@ -44,7 +46,7 @@ function Navbar({ settings, restaurant }: SectionComponentProps<NavbarSettings>)
       )}
       <div className="mx-auto grid h-20 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-6 px-4 sm:px-8">
         <div className="justify-self-start">{side(links.slice(0, 2))}</div>
-        <a href="#" className="flex items-center gap-3">
+        <a href={home || "#"} className="flex items-center gap-3">
           <Logo restaurant={restaurant} className="h-9 w-9 rounded-full border" style={{ borderColor: c.primary, color: c.primary }} />
           <span className="text-2xl sm:text-3xl tracking-wide" style={serif}>{restaurant.name}</span>
         </a>
