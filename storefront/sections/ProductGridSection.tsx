@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import type { SectionComponentProps } from "@/lib/theme/types";
+import { EditableText } from "@/storefront/EditableText";
 import { Container } from "@/components/ui/Container";
 import { ProductCard } from "@/storefront/components/ProductCard";
 
@@ -12,6 +13,7 @@ interface ProductGridSettings {
   columns?: number;
   filterCategory?: string;
   showFilterTabs?: boolean;
+  eyebrow?: string;
 }
 
 export function ProductGridSection({
@@ -28,6 +30,7 @@ export function ProductGridSection({
     columns = (theme.layout?.productColumns as number) || 4,
     filterCategory = "all",
     showFilterTabs = true,
+    eyebrow = "Fresh From Our Kitchen",
   } = settings || {};
 
   const [selectedCategory, setSelectedCategory] = useState<string>(filterCategory);
@@ -63,7 +66,7 @@ export function ProductGridSection({
             className="text-xs font-bold tracking-widest uppercase mb-2"
             style={{ color: "var(--theme-color-primary, #84CC16)" }}
           >
-            Fresh From Our Kitchen
+            <EditableText field="eyebrow">{eyebrow}</EditableText>
           </span>
           <h2
             className="text-3xl sm:text-4xl font-black tracking-tight"
@@ -72,13 +75,13 @@ export function ProductGridSection({
               color: "var(--theme-color-text, #111111)",
             }}
           >
-            {title}
+            <EditableText field="title">{title}</EditableText>
           </h2>
           <p
             className="mt-2 text-sm sm:text-base"
             style={{ color: "var(--theme-color-muted-text, #666666)" }}
           >
-            {subtitle}
+            <EditableText field="subtitle">{subtitle}</EditableText>
           </p>
         </div>
 

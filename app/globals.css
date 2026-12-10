@@ -164,3 +164,9 @@ a.texture-button:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .plato-pen { animation: none; stroke-dasharray: none; }
 }
+
+/* Dashboard: no rubber-band bounce past the top or bottom, so the pinned header never moves. */
+html:has([data-dashboard]),
+html:has([data-dashboard]) body {
+  overscroll-behavior: none;
+}

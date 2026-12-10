@@ -51,7 +51,7 @@ export function NewRestaurantOnboarding({
 
   // Form State (Always fresh for new restaurant)
   const [restaurantName, setRestaurantName] = useState("");
-  const [selectedThemeId, setSelectedThemeId] = useState("modern");
+  const [selectedThemeId, setSelectedThemeId] = useState("crunch-counter");
   const [currency, setCurrency] = useState("$ USD");
   const [logo, setLogo] = useState<string>("");
   const [cuisine, setCuisine] = useState("");

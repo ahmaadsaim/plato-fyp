@@ -1,9 +1,11 @@
 "use client";
 
+import { imageUrl } from "@/lib/media/url";
 import React, { useState } from "react";
 import Link from "next/link";
 import { ShoppingBag, MapPin, Phone, Menu, X } from "lucide-react";
 import type { SectionComponentProps } from "@/lib/theme/types";
+import { EditableText } from "@/storefront/EditableText";
 import { Container } from "@/components/ui/Container";
 import { Button } from "@/components/ui/Button";
 import { useStoreSafe } from "@/storefront/context/StoreContext";
@@ -13,6 +15,10 @@ interface NavbarSettings {
   announcementText?: string;
   sticky?: boolean;
   ctaText?: string;
+  categoriesLink?: string;
+  menuLink?: string;
+  offersLink?: string;
+  infoLink?: string;
 }
 
 export function NavbarSection({
@@ -27,6 +33,10 @@ export function NavbarSection({
     announcementText = "🔥 Free Delivery on orders over $35",
     sticky = true,
     ctaText = "Order Now",
+    categoriesLink = "Categories",
+    menuLink = "Menu",
+    offersLink = "Special Offers",
+    infoLink = "Hours & Info",
   } = settings || {};
 
   const cartCount = storeContext?.cartItems?.reduce((acc, i) => acc + i.quantity, 0) || 0;
@@ -50,7 +60,7 @@ export function NavbarSection({
             color: "var(--theme-color-button-text, #FFFFFF)",
           }}
         >
-          <span>{announcementText}</span>
+          <EditableText field="announcementText">{announcementText}</EditableText>
         </div>
       )}
 
@@ -64,7 +74,7 @@ export function NavbarSection({
               restaurant.logo.startsWith("http") ||
               restaurant.logo.startsWith("/")) ? (
               <img
-                src={restaurant.logo}
+                src={imageUrl(restaurant.logo, 200)}
                 alt={restaurant.name}
                 className="w-10 h-10 rounded-xl object-contain p-1 border shadow-xs group-hover:scale-105 transition-transform"
                 style={{
@@ -109,28 +119,28 @@ export function NavbarSection({
               className="hover:opacity-80 transition-opacity"
               style={{ color: "var(--theme-color-text, #111111)" }}
             >
-              Categories
+              <EditableText field="categoriesLink">{categoriesLink}</EditableText>
             </a>
             <a
               href="#menu-section"
               className="hover:opacity-80 transition-opacity"
               style={{ color: "var(--theme-color-text, #111111)" }}
             >
-              Menu
+              <EditableText field="menuLink">{menuLink}</EditableText>
             </a>
             <a
               href="#promo-section"
               className="hover:opacity-80 transition-opacity"
               style={{ color: "var(--theme-color-text, #111111)" }}
             >
-              Special Offers
+              <EditableText field="offersLink">{offersLink}</EditableText>
             </a>
             <a
               href="#footer-section"
               className="hover:opacity-80 transition-opacity"
               style={{ color: "var(--theme-color-text, #111111)" }}
             >
-              Hours & Info
+              <EditableText field="infoLink">{infoLink}</EditableText>
             </a>
           </nav>
 
@@ -181,7 +191,7 @@ export function NavbarSection({
               href="#menu-section"
               className="hidden sm:inline-flex"
             >
-              {ctaText}
+              <EditableText field="ctaText">{ctaText}</EditableText>
             </Button>
 
             {/* Mobile Hamburger Toggle */}
@@ -258,7 +268,7 @@ export function NavbarSection({
                 onClick={() => setMobileMenuOpen(false)}
                 className="w-full text-center justify-center"
               >
-                {ctaText}
+                <EditableText field="ctaText">{ctaText}</EditableText>
               </Button>
             </div>
           </div>

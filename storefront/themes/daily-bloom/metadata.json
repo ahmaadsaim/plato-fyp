@@ -1,0 +1,7 @@
+{
+  "id": "daily-bloom",
+  "name": "Daily Bloom",
+  "description": "A calm café look: floating navigation, an arched photo and a bento-style menu.",
+  "tokens": "tokens.json",
+  "layout": "layout.json"
+}
