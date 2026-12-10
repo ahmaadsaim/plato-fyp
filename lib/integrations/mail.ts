@@ -81,7 +81,11 @@ export async function sendFromStore(tenantId: string, storeName: string, mail: O
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify({ raw: (built.message as Buffer).toString("base64url") }),
       });
-      if (!response.ok) throw new Error(`Gmail refused the message (${response.status}). Reconnect your Google account.`);
+      if (!response.ok) {
+        // Google says why in its reply (for example that the Gmail API is switched off for the project).
+        const reason = await response.json().then((body) => String(body?.error?.message ?? "")).catch(() => "");
+        throw new Error(`Gmail refused the message (${response.status}${reason ? `: ${reason.slice(0, 200)}` : ""}).`);
+      }
     }
     await pool.query("UPDATE tenant_mail_connections SET last_sent_at = NOW(), last_error = NULL WHERE tenant_id = $1", [tenantId]);
     return true;
