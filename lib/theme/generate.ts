@@ -1,5 +1,6 @@
 import { contrast, HEX, makeReadable, mix, readableOn } from "./color";
 import type { SectionConfig, ThemeLayoutJson, ThemeTokens } from "./types";
+import { HEADINGS, SHAPES, type DesignName, type ThemeIdeaJson } from "./schema";
 
 /**
  * Turns what the AI saw in a reference image into a theme, and checks the result.
@@ -14,7 +15,6 @@ export const DESIGNS = {
   street: "street-pop",
   bloom: "daily-bloom",
 } as const;
-export type DesignName = keyof typeof DESIGNS;
 
 export const FONT_STACKS: Record<string, string> = {
   oswald: "var(--font-oswald), Impact, sans-serif",
@@ -24,7 +24,6 @@ export const FONT_STACKS: Record<string, string> = {
   fraunces: "var(--font-fraunces), Georgia, serif",
   system: "var(--font-geist-sans), Inter, system-ui, sans-serif",
 };
-const BODY_FONTS = ["grotesk", "system"];
 
 /** The pages every theme must describe, and the sections each page needs. */
 export const REQUIRED_PAGES: Record<string, string[]> = {
@@ -36,6 +35,9 @@ export const REQUIRED_PAGES: Record<string, string[]> = {
 const COLOR_KEYS = ["background", "surface", "card", "text", "mutedText", "border", "primary", "secondary", "accent", "button", "buttonText"] as const;
 type ColorKey = (typeof COLOR_KEYS)[number];
 
+export type { DesignName } from "./schema";
+
+/** What the AI decided, checked by the Zod schema in schema.ts, in the names the builder uses. */
 export interface AiThemeIdea {
   design: DesignName;
   names: string[];
@@ -45,67 +47,31 @@ export interface AiThemeIdea {
   colors: Partial<Record<ColorKey, string>>;
   fonts: { heading: string; body: string };
   copy: { announcement?: string; heroBadge?: string; heroTitle?: string; heroSubtitle?: string; promoHeadline?: string };
-  /** Some wording was too long and was shortened. */
+  /** Corner style: "keep" leaves the design's own corners. */
+  shape: (typeof SHAPES)[number];
+  /** Heading letters: "keep" leaves the design's own. */
+  headings: (typeof HEADINGS)[number];
+  /** The AI's own words about the look. */
+  analysis: string;
+  /** Wording that was too long and shortened. The schema now refuses long wording, so this stays false. */
   trimmed: boolean;
 }
 
-export class ThemeAiError extends Error {}
-
-const clip = (value: unknown, max: number, flag: { trimmed: boolean }) => {
-  if (typeof value !== "string") return "";
-  const text = value.replace(/\s+/g, " ").trim();
-  if (text.length > max) flag.trimmed = true;
-  return text.slice(0, max).trim();
-};
-
-/** Reads the AI's answer. Anything unusable is dropped or replaced rather than trusted. */
-export function parseIdea(text: string): AiThemeIdea {
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  let raw: Record<string, unknown>;
-  try {
-    raw = JSON.parse(text.slice(start, end + 1));
-  } catch {
-    throw new ThemeAiError("The AI answered in a format that could not be read. Please try again.");
-  }
-
-  const flag = { trimmed: false };
-  const design = Object.hasOwn(DESIGNS, String(raw.design)) ? (raw.design as DesignName) : "bloom";
-  const colorsIn = (raw.colors ?? {}) as Record<string, unknown>;
-  const colors: AiThemeIdea["colors"] = {};
-  for (const key of COLOR_KEYS) {
-    const value = colorsIn[key];
-    if (typeof value === "string" && HEX.test(value.trim())) colors[key] = value.trim().toUpperCase();
-  }
-
-  const fontsIn = (raw.fonts ?? {}) as Record<string, unknown>;
-  const heading = String(fontsIn.heading);
-  const body = String(fontsIn.body);
-  const copy = (raw.copy ?? {}) as Record<string, unknown>;
-  const names = (Array.isArray(raw.names) ? raw.names : [])
-    .map((name) => clip(name, 36, flag))
-    .filter(Boolean)
-    .slice(0, 3);
-
+/** A checked answer from the AI as the idea the builder uses. */
+export function toIdea(json: ThemeIdeaJson): AiThemeIdea {
   return {
-    design,
-    names: names.length ? names : ["My theme"],
-    description: clip(raw.description, 140, flag),
-    bestFor: clip(raw.best_for ?? raw.bestFor, 50, flag),
-    mood: (Array.isArray(raw.mood) ? raw.mood : []).map((tag) => clip(tag, 16, flag)).filter(Boolean).slice(0, 4),
-    colors,
-    fonts: {
-      heading: Object.hasOwn(FONT_STACKS, heading) ? heading : "system",
-      body: BODY_FONTS.includes(body) ? body : "system",
-    },
-    copy: {
-      announcement: clip(copy.announcement, 48, flag),
-      heroBadge: clip(copy.heroBadge, 32, flag),
-      heroTitle: clip(copy.heroTitle, 50, flag),
-      heroSubtitle: clip(copy.heroSubtitle, 100, flag),
-      promoHeadline: clip(copy.promoHeadline, 44, flag),
-    },
-    trimmed: flag.trimmed,
+    design: json.design,
+    names: json.names,
+    description: json.description,
+    bestFor: json.best_for,
+    mood: json.mood,
+    colors: json.colors,
+    fonts: json.fonts,
+    copy: json.copy,
+    shape: json.shape,
+    headings: json.headings,
+    analysis: json.analysis,
+    trimmed: false,
   };
 }
 
@@ -154,6 +120,9 @@ export function buildTheme(
     fontFamily: FONT_STACKS[idea.fonts.body],
     headingFont: FONT_STACKS[idea.fonts.heading],
   });
+
+  // Corners and heading letters are applied by the page (see globals.css), so one design can look quite different.
+  tokens.style = { shape: idea.shape, headings: idea.headings };
 
   layout.themeId = themeId;
   const setting = (type: string, field: string, value?: string) => {

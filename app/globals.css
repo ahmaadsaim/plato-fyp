@@ -151,3 +151,10 @@ html:has([data-dashboard]),
 html:has([data-dashboard]) body {
   overscroll-behavior: none;
 }
+
+/* Looks a generated theme can ask for on top of its design. Only boxes and buttons change, never round pictures. */
+#theme-root[data-shape="sharp"] [class*="rounded"]:not([class*="full"]) { border-radius: 2px !important; }
+#theme-root[data-shape="soft"] [class*="rounded"]:not([class*="full"]) { border-radius: 12px !important; }
+#theme-root[data-shape="round"] [class*="rounded"]:not([class*="full"]) { border-radius: 28px !important; }
+#theme-root[data-headings="upper"] :is(h1, h2, h3) { text-transform: uppercase !important; }
+#theme-root[data-headings="normal"] :is(h1, h2, h3) { text-transform: none !important; }

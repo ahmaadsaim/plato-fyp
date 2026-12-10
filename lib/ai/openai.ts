@@ -20,7 +20,16 @@ export function getAiConfig(): AiConfig | null {
   return { key, model, baseUrl: (process.env.OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1").replace(/\/$/, "") };
 }
 
-type Message = { role: "system" | "user" | "assistant"; content: string | Array<Record<string, unknown>> };
+export interface ToolCall {
+  id: string;
+  name: string;
+  arguments: string;
+}
+
+export type Message =
+  | { role: "system" | "user"; content: string | Array<Record<string, unknown>> }
+  | { role: "assistant"; content: string | null; tool_calls?: { id: string; type: "function"; function: { name: string; arguments: string } }[] }
+  | { role: "tool"; tool_call_id: string; content: string };
 
 /** One chat request that must answer in JSON. Returns the text and what it cost in tokens. */
 export async function askJson(config: AiConfig, messages: Message[], maxOutputTokens: number) {
@@ -73,7 +82,8 @@ export async function streamChat(
   config: AiConfig,
   messages: Message[],
   maxOutputTokens: number,
-  onToken: (piece: string) => void
+  onToken: (piece: string) => void,
+  tools?: unknown[]
 ) {
   let response: Response;
   try {
@@ -86,6 +96,7 @@ export async function streamChat(
         stream: true,
         stream_options: { include_usage: true },
         max_completion_tokens: maxOutputTokens,
+        ...(tools?.length ? { tools } : {}),
       }),
       signal: AbortSignal.timeout(90_000),
     });
@@ -108,6 +119,7 @@ export async function streamChat(
   let text = "";
   let promptTokens = 0;
   let completionTokens = 0;
+  const calls: ToolCall[] = [];
 
   for (;;) {
     const { done, value } = await reader.read();
@@ -121,9 +133,16 @@ export async function streamChat(
       if (!data || data === "[DONE]") continue;
       try {
         const chunk = JSON.parse(data) as {
-          choices?: { delta?: { content?: string } }[];
+          choices?: { delta?: { content?: string; tool_calls?: { index: number; id?: string; function?: { name?: string; arguments?: string } }[] } }[];
           usage?: { prompt_tokens?: number; completion_tokens?: number } | null;
         };
+        // A tool call arrives in fragments, joined by their index.
+        for (const part of chunk.choices?.[0]?.delta?.tool_calls ?? []) {
+          const call = (calls[part.index] ??= { id: "", name: "", arguments: "" });
+          if (part.id) call.id = part.id;
+          if (part.function?.name) call.name += part.function.name;
+          if (part.function?.arguments) call.arguments += part.function.arguments;
+        }
         const piece = chunk.choices?.[0]?.delta?.content;
         if (piece) {
           text += piece;
@@ -139,6 +158,7 @@ export async function streamChat(
     }
   }
 
-  if (!text.trim()) throw new AiError("The AI returned an empty answer. Please try again.");
-  return { text, promptTokens, completionTokens };
+  const toolCalls = calls.filter((call) => call.id && call.name);
+  if (!text.trim() && !toolCalls.length) throw new AiError("The AI returned an empty answer. Please try again.");
+  return { text, promptTokens, completionTokens, toolCalls };
 }
