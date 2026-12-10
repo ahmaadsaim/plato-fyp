@@ -440,6 +440,7 @@ export function DashboardView({
 
         {assistantOpen && !isThemeEditor && (
           <AssistantPanel
+            storeName={selectedTenant?.name ?? ""}
             request={assistantRequest}
             onClose={() => setAssistantOpen(false)}
             onAddProduct={() => openEditor("new")}
