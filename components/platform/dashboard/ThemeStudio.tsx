@@ -7,23 +7,10 @@ import type { ThemeSummary } from "@/lib/theme/types";
 import type { CheckReport } from "@/lib/theme/generate";
 import { draftFromTheme } from "./RestaurantThemeCustomizationView";
 import { ThemePreviewFrame } from "./ThemePreviewFrame";
+import { shrinkImage as shrink } from "./shrinkImage";
+import { useFileDrop } from "./useFileDrop";
 
 type Step = "start" | "working" | "review" | "done";
-
-/** Shrinks a picture so the AI reads it cheaply: at most 768 px on the long side, as a JPEG. */
-async function shrink(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  const ratio = Math.min(1, 768 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
-  canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("no canvas");
-  context.fillStyle = "#fff";
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL("image/jpeg", 0.8);
-}
 
 const PAGES = [
   { id: "home", label: "Home" },
@@ -68,6 +55,7 @@ export function ThemeStudio({
   const fileInput = useRef<HTMLInputElement>(null);
   const started = useRef(false);
 
+  const { isDragging, handlers: dropHandlers } = useFileDrop(setFile, (picked) => /^image\/(png|jpe?g|webp)$/.test(picked.type));
   const previewUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
 
@@ -154,7 +142,8 @@ export function ThemeStudio({
                 <button
                   type="button"
                   onClick={() => fileInput.current?.click()}
-                  className="flex h-52 w-full items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-zinc-300 bg-zinc-50 text-zinc-500 hover:border-lime-500 cursor-pointer"
+                  {...dropHandlers}
+                  className={`flex h-52 w-full items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed text-zinc-500 hover:border-lime-500 cursor-pointer ${isDragging ? "border-lime-500 bg-lime-50" : "border-zinc-300 bg-zinc-50"}`}
                 >
                   {previewUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -162,7 +151,7 @@ export function ThemeStudio({
                   ) : (
                     <span className="flex flex-col items-center gap-2 text-xs font-semibold">
                       <ImagePlus className="h-6 w-6" />
-                      Attach a reference picture
+                      Attach or drop a reference picture
                     </span>
                   )}
                 </button>

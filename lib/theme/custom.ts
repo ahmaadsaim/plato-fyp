@@ -1,22 +1,36 @@
 import { randomBytes } from "node:crypto";
 import { pool } from "@/lib/db";
-import { askJson, getAiConfig, streamChat, AiError } from "@/lib/ai/openai";
+import { askJson, getAiConfig, AiError, type Message } from "@/lib/ai/openai";
 import { loadTheme } from "./repository";
-import { buildTheme, checkTheme, DESIGNS, parseIdea, ThemeAiError, type AiThemeIdea, type CheckReport } from "./generate";
+import { buildTheme, checkTheme, DESIGNS, toIdea, type AiThemeIdea, type CheckReport } from "./generate";
+import { checkIdea, themeIdeaJsonSchema } from "./schema";
 
 /** Themes owners make, publish and share. Everything here acts only on the signed-in owner's themes. */
 
 export class CustomThemeError extends Error {}
 
-const MAX_IMAGE_CHARS = 1_400_000;
-const DAILY_LIMIT = () => Number(process.env.AI_THEME_DAILY_LIMIT) || 5;
-const MAX_OUTPUT_TOKENS = () => Number(process.env.AI_THEME_MAX_OUTPUT_TOKENS) || 900;
+const MAX_IMAGE_CHARS = 2_000_000;
+const DAILY_LIMIT = () => Number(process.env.AI_THEME_DAILY_LIMIT) || 20;
+const MAX_OUTPUT_TOKENS = () => Number(process.env.AI_THEME_MAX_OUTPUT_TOKENS) || 1400;
+const IMAGE_DETAIL = () => (process.env.AI_THEME_IMAGE_DETAIL === "low" ? "low" : "high");
 
-/** Short on purpose: every word here is paid for on each request. */
-const SYSTEM_PROMPT = `You design restaurant website themes from a reference picture. Reply with JSON only:
-{"design":"crunch|maison|street|bloom","names":[3 short names],"description":"max 120 chars","best_for":"max 40 chars","mood":[up to 4 one-word tags],"colors":{"background","surface","card","text","mutedText","border","primary","secondary","accent","button","buttonText"},"fonts":{"heading":"oswald|cormorant|archivo|grotesk|fraunces|system","body":"grotesk|system"},"copy":{"announcement":"max 40 chars","heroBadge":"max 28","heroTitle":"max 45","heroSubtitle":"max 90","promoHeadline":"max 40"}}
-design: crunch = bold fast-food chain, big colour blocks; maison = elegant fine dining, serif, thin lines; street = loud street food, thick outlines; bloom = soft cafe or bakery, rounded and pastel.
-colors are #RRGGBB taken from the picture. Text must contrast strongly with background and card; buttonText with button. Copy is generic (no business names).`;
+/**
+ * The instructions for the theme maker. The structure (pages, sections) always comes from one of four
+ * built-in designs, so the AI's job is to choose well and then make that design feel like the reference.
+ * The answer format is the Zod schema in schema.ts, written out as JSON Schema.
+ */
+const themePrompt = () => `You are a senior brand and web designer making a restaurant website theme from a reference (a picture and/or a description such as a brand name).
+Answer with ONE JSON object that matches this JSON Schema exactly (every field required, no extra fields, no text outside the JSON):
+${themeIdeaJsonSchema()}
+
+HOW TO CHOOSE (this is what makes the result good):
+- design = the layout closest to the reference. crunch: bold fast-food or fried-chicken chains, big colour blocks, stripes, loud buttons. maison: fine dining, steakhouse, bistro, elegant serif, thin lines, lots of space. street: street food, tacos, pizza by the slice, thick black outlines, hard shadows, playful. bloom: bakery, cafe, brunch, desserts, juice, soft rounded pastel shapes.
+- shape: sharp = square, serious or brutal; soft = friendly everyday; round = very rounded and playful (bakery, kids, juice). Use keep only if the design's own corners already match.
+- headings: upper for bold chains and street food; normal for elegant, calm or cosy brands; keep if unsure.
+- fonts: oswald or archivo = condensed bold; cormorant or fraunces = elegant serif; grotesk or system = clean modern. Pick the heading font that matches the reference's lettering.
+- colors: real hex values taken from the reference's actual palette, not generic ones. primary is the signature colour. background is its main page colour (white, cream, or a dark tone if the brand is dark). surface must differ clearly from background. text must have strong contrast with background, card and surface. buttonText must read clearly on button.
+- Two different references must end up with different colours, fonts, shape and wording, even if they share a design.
+- copy: real, appetising, specific wording about the kind of food, in a confident brand voice. If a brand is named, take inspiration from its style, colours and mood but NEVER use its name, logo, slogans or trademarks. Names must be original.`;
 
 const slug = (text: string) =>
   text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 28) || "theme";
@@ -30,55 +44,94 @@ export interface GeneratedTheme {
   report: CheckReport;
 }
 
+/** What a theme can be made from: a picture, words, or both. */
+interface ThemeInput {
+  image?: string;
+  text?: string;
+}
+
+type Hooks = { onStep: (text: string) => void; onToken: (piece: string) => void };
+const silent: Hooks = { onStep: () => {}, onToken: () => {} };
+
 /** Reads a reference picture with the AI and saves the result as the owner's private draft. */
-export async function createThemeFromReference(
+export function createThemeFromReference(user: { id: string; name: string }, image: string, note: string, hooks: Hooks = silent) {
+  return createTheme(user, { image, text: note }, hooks);
+}
+
+/**
+ * Makes a theme from words alone, such as "a theme like KFC". The AI's first few sentences are
+ * passed to `onToken` as they arrive; `onStep` reports the stages.
+ */
+export function createThemeFromBrief(user: { id: string; name: string }, brief: string, hooks: Hooks = silent) {
+  return createTheme(user, { text: brief }, hooks);
+}
+
+/** The one path every theme takes: check the allowance, ask the AI (streamed), build, test and save the draft. */
+async function createTheme(
   user: { id: string; name: string },
-  image: string,
-  note: string
+  input: ThemeInput,
+  hooks: { onStep: (text: string) => void; onToken: (piece: string) => void }
 ): Promise<GeneratedTheme> {
   const config = getAiConfig();
   if (!config) throw new CustomThemeError("The AI is not set up yet. Add OPENAI_API_KEY and OPENAI_MODEL to the server's environment.");
-  if (!/^data:image\/(png|jpe?g|webp);base64,/.test(image) || image.length > MAX_IMAGE_CHARS) {
-    throw new CustomThemeError("Use a PNG, JPG or WebP picture under 1 MB.");
+  if (input.image && (!/^data:image\/(png|jpe?g|webp);base64,/.test(input.image) || input.image.length > MAX_IMAGE_CHARS)) {
+    throw new CustomThemeError("Use a PNG, JPG or WebP picture under 1.5 MB.");
   }
+  await assertAllowance(user.id);
 
-  const used = await pool.query<{ count: number }>(
-    "SELECT COUNT(*)::int AS count FROM ai_theme_runs WHERE user_id = $1 AND kind = 'theme' AND created_at > now() - interval '24 hours'",
-    [user.id]
-  );
-  if (used.rows[0].count >= DAILY_LIMIT()) {
-    throw new CustomThemeError(`You have made ${DAILY_LIMIT()} themes with the AI today. Try again tomorrow.`);
-  }
+  const words = (input.text ?? "").trim().slice(0, 300);
+  const content: Array<Record<string, unknown>> = [];
+  if (input.image) content.push({ type: "image_url", image_url: { url: input.image, detail: IMAGE_DETAIL() } });
+  content.push({ type: "text", text: words ? `Make a theme: ${words}` : "Make a theme that looks like this picture." });
 
-  let idea: AiThemeIdea;
+  const messages: Message[] = [
+    { role: "system", content: themePrompt() },
+    { role: "user", content },
+  ];
+
+  hooks.onStep(input.image ? "Looking at your picture" : "Reading your request");
+  let promptTokens = 0;
+  let completionTokens = 0;
+  let idea: AiThemeIdea | null = null;
+  let lastProblems: string[] = [];
   try {
-    const answer = await askJson(
-      config,
-      [
-        { role: "system", content: SYSTEM_PROMPT },
-        {
-          role: "user",
-          content: [
-            // "low" detail is billed as a flat ~85 tokens however large the picture is.
-            { type: "image_url", image_url: { url: image, detail: "low" } },
-            { type: "text", text: note.trim() ? `For: ${note.trim().slice(0, 200)}` : "Make a theme like this." },
-          ],
-        },
-      ],
-      MAX_OUTPUT_TOKENS()
-    );
+    // The model answers in JSON; Zod checks it. If it does not match, the model gets the exact problems
+    // once and is asked to send the whole answer again.
+    for (let attempt = 0; attempt < 2 && !idea; attempt++) {
+      const answer = await askJson(config, messages, MAX_OUTPUT_TOKENS());
+      promptTokens += answer.promptTokens;
+      completionTokens += answer.completionTokens;
+      const checked = checkIdea(answer.text);
+      if (checked.ok) {
+        idea = toIdea(checked.idea);
+        break;
+      }
+      lastProblems = checked.problems;
+      hooks.onStep("Fixing parts of the answer");
+      messages.push(
+        { role: "assistant", content: answer.text },
+        { role: "user", content: `That did not match the schema:\n- ${checked.problems.join("\n- ")}\nSend the complete corrected JSON object again.` }
+      );
+    }
     await pool.query(
-      "INSERT INTO ai_theme_runs (user_id, model, prompt_tokens, completion_tokens, succeeded) VALUES ($1, $2, $3, $4, TRUE)",
-      [user.id, config.model, answer.promptTokens, answer.completionTokens]
+      "INSERT INTO ai_theme_runs (user_id, model, prompt_tokens, completion_tokens, succeeded, kind) VALUES ($1, $2, $3, $4, $5, 'theme')",
+      [user.id, config.model, promptTokens, completionTokens, Boolean(idea)]
     );
-    idea = parseIdea(answer.text);
   } catch (error) {
     // A failed call still counts, so retrying in a loop cannot run up a bill.
-    await pool.query("INSERT INTO ai_theme_runs (user_id, model, succeeded) VALUES ($1, $2, FALSE)", [user.id, config.model]);
-    if (error instanceof AiError || error instanceof ThemeAiError) throw new CustomThemeError(error.message);
+    await pool.query("INSERT INTO ai_theme_runs (user_id, model, succeeded, kind) VALUES ($1, $2, FALSE, 'theme')", [user.id, config.model]).catch(() => {});
+    if (error instanceof AiError) throw new CustomThemeError(error.message);
     throw error;
   }
+  if (!idea) {
+    console.error("[theme] the model's answer did not match the schema:", lastProblems.join("; "));
+    throw new CustomThemeError("The AI's answer did not match the theme format, even after a second try. Please try again.");
+  }
 
+  // The model's own words about the look, shown to the owner while the pages are built.
+  hooks.onToken(idea.analysis);
+  hooks.onStep("Building the home, dish and checkout pages");
+  hooks.onStep("Testing every page");
   return saveDraft(user, idea);
 }
 
@@ -120,77 +173,6 @@ async function assertAllowance(userId: string) {
   if (used.rows[0].count >= DAILY_LIMIT()) {
     throw new CustomThemeError(`You have made ${DAILY_LIMIT()} themes with the AI today. Try again tomorrow.`);
   }
-}
-
-const BRIEF_PROMPT = SYSTEM_PROMPT.replace(
-  "Reply with JSON only:",
-  "First write 2 short sentences about the look you will make, in plain words. Then a line with only ### and then the JSON, with no code fences:"
-).replace(
-  "Copy is generic (no business names).",
-  "If the user names a brand, take inspiration from its style (colours, mood, layout) but never use its name, logo or slogans. Copy is generic (no business names)."
-);
-
-/**
- * Makes a theme from words alone, such as "a theme like KFC". The AI's first few sentences are
- * passed to `onToken` as they arrive; `onStep` reports the stages.
- */
-export async function createThemeFromBrief(
-  user: { id: string; name: string },
-  brief: string,
-  hooks: { onStep: (text: string) => void; onToken: (piece: string) => void }
-): Promise<GeneratedTheme> {
-  const config = getAiConfig();
-  if (!config) throw new CustomThemeError("The AI is not set up yet. Add OPENAI_API_KEY and OPENAI_MODEL to the server's environment.");
-  await assertAllowance(user.id);
-
-  hooks.onStep("Reading your request");
-  let notesDone = false;
-  let buffer = "";
-  let answer;
-  try {
-    answer = await streamChat(
-      config,
-      [
-        { role: "system", content: BRIEF_PROMPT },
-        { role: "user", content: `Make a theme: ${brief.slice(0, 300)}` },
-      ],
-      MAX_OUTPUT_TOKENS() + 150,
-      (piece) => {
-        if (notesDone) return;
-        buffer += piece;
-        const marker = buffer.indexOf("#");
-        if (marker === -1) {
-          // Hold back a trailing "{" in case the notes were skipped.
-          if (!buffer.includes("{")) hooks.onToken(piece);
-          return;
-        }
-        // Everything before the marker has been shown; stop printing.
-        notesDone = true;
-        const before = buffer.slice(0, marker);
-        const shown = buffer.length - piece.length;
-        if (before.length > shown) hooks.onToken(before.slice(shown));
-      }
-    );
-    await pool.query(
-      "INSERT INTO ai_theme_runs (user_id, model, prompt_tokens, completion_tokens, succeeded, kind) VALUES ($1, $2, $3, $4, TRUE, 'theme')",
-      [user.id, config.model, answer.promptTokens, answer.completionTokens]
-    );
-  } catch (error) {
-    await pool.query("INSERT INTO ai_theme_runs (user_id, model, succeeded, kind) VALUES ($1, $2, FALSE, 'theme')", [user.id, config.model]).catch(() => {});
-    if (error instanceof AiError) throw new CustomThemeError(error.message);
-    throw error;
-  }
-
-  hooks.onStep("Building the home, dish and checkout pages");
-  let idea: AiThemeIdea;
-  try {
-    idea = parseIdea(answer.text);
-  } catch (error) {
-    if (error instanceof ThemeAiError) throw new CustomThemeError(error.message);
-    throw error;
-  }
-  hooks.onStep("Testing every page");
-  return saveDraft(user, idea);
 }
 
 /** Names a draft, picks who can see it and makes it a real theme on the owner's list. */
