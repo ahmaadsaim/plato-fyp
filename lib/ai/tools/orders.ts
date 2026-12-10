@@ -22,6 +22,14 @@ export const listOrders: AiTool = {
     },
     additionalProperties: false,
   },
+  card: (output) => ({
+    type: "orders",
+    symbol: output.currency,
+    total: output.totalMatching,
+    orders: output.orders.map((o: { number: number; status: string; customer: string; total: number; placed: string; items: string }) => ({
+      number: o.number, status: o.status, customer: o.customer, total: o.total, placed: o.placed, items: o.items,
+    })),
+  }),
   async run({ tenantId }, args) {
     const sales = await getSales(tenantId);
     const status = typeof args.status === "string" ? args.status : "open";

@@ -37,7 +37,7 @@ export async function POST(request: Request) {
   const stream = new ReadableStream({
     async start(controller) {
       const send = (line: object) => controller.enqueue(encoder.encode(`${JSON.stringify(line)}\n`));
-      const hooks = { onStep: (text: string) => send({ t: "step", text }), onToken: (text: string) => send({ t: "token", text }) };
+      const hooks = { onStep: (text: string) => send({ t: "step", text }), onToken: (text: string) => send({ t: "token", text }), onCard: (card: object) => send({ t: "card", card }) };
       try {
         if (image || wantsNewTheme(message)) {
           const made = image ? await createThemeFromReference(user, image, message, hooks) : await createThemeFromBrief(user, message, hooks);
