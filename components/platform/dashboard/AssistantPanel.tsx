@@ -47,6 +47,8 @@ interface Exchange {
   id: string;
   prompt: string;
   attachment?: string;
+  /** A small copy of the attached picture, shown with the question. */
+  preview?: string;
   text: string;
   action?: "product" | "theme";
   /** Stages shown while the answer is being made; the last one is the current one. */
@@ -128,7 +130,9 @@ export function AssistantPanel({
     const id = `${Date.now()}`;
     const prompt = asked.prompt || (asked.reference ? "Make a theme that looks like my picture" : "Here is my menu card");
     const past = history.filter((e) => !e.pending && !e.error).map((e) => ({ prompt: e.prompt, text: e.text }));
-    setHistory((current) => [...current, { id, prompt, attachment: (asked.menuCard ?? asked.reference)?.name, text: "", pending: true }].slice(-KEEP));
+    const attached = asked.menuCard ?? asked.reference;
+    const preview = attached && attached.type.startsWith("image/") ? await shrinkImage(attached, 240).catch(() => undefined) : undefined;
+    setHistory((current) => [...current, { id, prompt, attachment: attached?.name, preview, text: "", pending: true }].slice(-KEEP));
 
     const fallback = () => {
       const reply = REPLIES[detectIntent(asked)];
@@ -260,6 +264,10 @@ export function AssistantPanel({
           return (
             <div key={exchange.id} className="space-y-3">
               <p className="ml-auto w-fit max-w-[85%] rounded-3xl rounded-br-md bg-zinc-100 px-4 py-2 text-sm text-zinc-900">
+                {exchange.preview && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={exchange.preview} alt={exchange.attachment ?? "Attached picture"} className="mb-2 max-h-40 w-auto rounded-2xl border border-zinc-200 object-cover" />
+                )}
                 {exchange.prompt}
                 {exchange.attachment && <span className="mt-1 block text-[11px] text-zinc-500">Attached: {exchange.attachment}</span>}
               </p>
