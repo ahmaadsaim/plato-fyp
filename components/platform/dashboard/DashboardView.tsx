@@ -457,6 +457,7 @@ export function DashboardView({
             onAddProduct={() => openEditor("new")}
             onChooseTheme={() => navigate("restaurant-theme")}
             onOpenSales={() => navigate("sales")}
+            onOpenProducts={() => navigate("restaurant-menu")}
             onReviewTheme={(made) => setStudio({ made })}
             onThemeSaved={(theme) => setMadeThemes((current) => [...current.filter((t) => t.id !== theme.id), theme])}
             onTryTheme={(themeId) => {

@@ -1,7 +1,7 @@
 "use client";
 
-import React from "react";
-import { ArrowRight, Clock, ShoppingBag, TrendingUp } from "lucide-react";
+import React, { useState } from "react";
+import { ArrowRight, Check, Clock, ShoppingBag, TrendingUp, UtensilsCrossed } from "lucide-react";
 import type { AssistantCard } from "@/lib/ai/tools/types";
 
 const STATUS: Record<string, { label: string; pill: string }> = {
@@ -26,7 +26,63 @@ function ago(iso: string) {
 const money = (symbol: string, value: number) => `${symbol} ${value.toLocaleString("en", { maximumFractionDigits: 2 })}`;
 
 /** Details the assistant found, drawn as a card so the written answer can stay short. */
-export function AssistantCardView({ card, onOpenSales }: { card: AssistantCard; onOpenSales: () => void }) {
+function MenuCardView({ card, storeSlug, onOpenProducts }: { card: Extract<AssistantCard, { type: "menu" }>; storeSlug: string; onOpenProducts: () => void }) {
+  const [state, setState] = useState<"idle" | "saving" | "done" | "error">("idle");
+  const groups = card.items.reduce<Record<string, typeof card.items>>((all, item) => ((all[item.category] ??= []).push(item), all), {});
+  const add = async () => {
+    setState("saving");
+    try {
+      const response = await fetch("/api/assistant/menu", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ storeSlug, items: card.items }) });
+      setState(response.ok ? "done" : "error");
+    } catch {
+      setState("error");
+    }
+  };
+  return (
+    <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white">
+      <div className="flex items-center gap-2 border-b border-zinc-100 px-3.5 py-2.5">
+        <UtensilsCrossed className="h-4 w-4 text-zinc-500" />
+        <span className="text-xs font-bold text-zinc-900">{card.items.length} dishes from your menu card</span>
+      </div>
+      <div className="max-h-72 overflow-y-auto">
+        {Object.entries(groups).map(([category, items]) => (
+          <div key={category}>
+            <p className="bg-zinc-50 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wide text-zinc-500">{category}</p>
+            <ul className="divide-y divide-zinc-100">
+              {items.map((item, index) => (
+                <li key={index} className="flex items-start justify-between gap-3 px-3.5 py-2">
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold text-zinc-900">{item.name}</span>
+                    {item.description && <span className="block truncate text-[11px] text-zinc-500">{item.description}</span>}
+                  </span>
+                  <span className="shrink-0 text-sm font-bold text-zinc-900">{money(card.symbol, item.price)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <div className="border-t border-zinc-100 p-3">
+        {state === "done" ? (
+          <p className="flex items-center justify-between gap-2 text-xs font-bold text-lime-700">
+            <span className="flex items-center gap-1.5"><Check className="h-4 w-4" /> Added to your menu</span>
+            <button type="button" onClick={onOpenProducts} className="inline-flex items-center gap-1 text-zinc-900 hover:underline cursor-pointer">Open Products <ArrowRight className="h-3.5 w-3.5" /></button>
+          </p>
+        ) : (
+          <>
+            <button type="button" onClick={add} disabled={state === "saving"} className="w-full rounded-full bg-zinc-900 py-2 text-xs font-bold text-white disabled:opacity-60 cursor-pointer">
+              {state === "saving" ? "Adding…" : `Add ${card.items.length} dishes to my menu`}
+            </button>
+            {state === "error" && <p className="mt-2 text-[11px] text-red-600">Could not add them. Please try again.</p>}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function AssistantCardView({ card, onOpenSales, storeSlug, onOpenProducts }: { card: AssistantCard; onOpenSales: () => void; storeSlug: string; onOpenProducts: () => void }) {
+  if (card.type === "menu") return <MenuCardView card={card} storeSlug={storeSlug} onOpenProducts={onOpenProducts} />;
   const open = (
     <button type="button" onClick={onOpenSales} className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-zinc-900 hover:underline cursor-pointer">
       Open the Sales panel <ArrowRight className="h-3.5 w-3.5" />

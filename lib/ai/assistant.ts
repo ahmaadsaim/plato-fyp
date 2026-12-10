@@ -1,5 +1,6 @@
 import { pool } from "@/lib/db";
 import { AiError, getAiConfig, streamChat, type Message } from "./openai";
+import { readMenuImage } from "./menuImport";
 import { runTool, toolSpecs, type AssistantCard, type ToolContext } from "./tools";
 
 export type AssistantAction = "product" | "theme";
@@ -93,6 +94,41 @@ export async function streamAnswer(
     return text.trim();
   } catch (error) {
     await pool.query("INSERT INTO ai_theme_runs (user_id, model, succeeded, kind) VALUES ($1, $2, FALSE, 'chat')", [userId, config.model]).catch(() => {});
+    throw error;
+  }
+}
+
+/** A photo of the menu card: read the dishes and show them on a card to confirm. Nothing is saved yet. */
+export async function answerMenuPhoto(
+  context: { userId: string; tenantId: string },
+  image: string,
+  note: string,
+  hooks: { onToken: (piece: string) => void; onStep: (text: string) => void; onCard: (card: AssistantCard) => void }
+) {
+  const config = getAiConfig();
+  if (!config) throw new AiError("The AI is not set up yet.");
+  if (!/^data:image\/(png|jpe?g|webp);base64,/.test(image) || image.length > 6_000_000) throw new AiError("Use a PNG, JPG or WebP photo of the menu card.");
+  const used = await pool.query<{ count: number }>(
+    "SELECT COUNT(*)::int AS count FROM ai_theme_runs WHERE user_id = $1 AND kind = 'chat' AND created_at > now() - interval '24 hours'",
+    [context.userId]
+  );
+  if (used.rows[0].count >= DAILY_LIMIT()) throw new AiError("You have reached today's limit for the assistant. Please try again tomorrow.");
+
+  hooks.onStep("Reading your menu card");
+  try {
+    const read = await readMenuImage(config, image, note.slice(0, 300));
+    await pool.query("INSERT INTO ai_theme_runs (user_id, model, prompt_tokens, completion_tokens, succeeded, kind) VALUES ($1, $2, $3, $4, TRUE, 'chat')", [context.userId, config.model, read.promptTokens, read.completionTokens]);
+    if (!read.items.length) {
+      hooks.onToken("I could not find any dishes in that picture. Try a sharper, straight-on photo of the menu card.");
+      return;
+    }
+    const symbol = (await pool.query<{ s: string }>("SELECT currency_symbol AS s FROM store_settings WHERE tenant_id = $1", [context.tenantId])).rows[0]?.s ?? "";
+    const categories = new Set(read.items.map((item) => item.category)).size;
+    hooks.onStep(`Found ${read.items.length} dishes`);
+    hooks.onCard({ type: "menu", symbol, items: read.items });
+    hooks.onToken(`I found **${read.items.length} dishes** in ${categories} ${categories === 1 ? "category" : "categories"}. Check the prices, then add them to your menu.`);
+  } catch (error) {
+    await pool.query("INSERT INTO ai_theme_runs (user_id, model, succeeded, kind) VALUES ($1, $2, FALSE, 'chat')", [context.userId, config.model]).catch(() => {});
     throw error;
   }
 }

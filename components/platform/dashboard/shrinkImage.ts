@@ -1,7 +1,7 @@
-/** Shrinks a picture so the AI reads it cheaply: at most 1024 px on the long side, as a JPEG. */
-export async function shrinkImage(file: File): Promise<string> {
+/** Shrinks a picture so the AI reads it cheaply: at most `longSide` px (1024 by default), as a JPEG. Menu cards use more so small print stays readable. */
+export async function shrinkImage(file: File, longSide = 1024): Promise<string> {
   const bitmap = await createImageBitmap(file);
-  const ratio = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
+  const ratio = Math.min(1, longSide / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
   canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
