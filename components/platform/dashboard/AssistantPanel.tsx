@@ -71,6 +71,7 @@ function load(): Exchange[] {
 export function AssistantPanel({
   storeName,
   request,
+  onRequestHandled,
   onClose,
   onAddProduct,
   onChooseTheme,
@@ -81,6 +82,8 @@ export function AssistantPanel({
   storeName: string;
   /** A question to answer as soon as the panel is open. Each one has its own `nonce`. */
   request: (AssistantRequest & { nonce: number }) | null;
+  /** Called once the question has been taken, so it is never answered a second time. */
+  onRequestHandled: () => void;
   onClose: () => void;
   onAddProduct: () => void;
   onChooseTheme: () => void;
@@ -168,6 +171,7 @@ export function AssistantPanel({
   useEffect(() => {
     if (!request || handled.current === request.nonce) return;
     handled.current = request.nonce;
+    onRequestHandled();
     void answer(request);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [request]);
