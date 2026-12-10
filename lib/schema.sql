@@ -190,6 +190,23 @@ ALTER TABLE store_settings ADD COLUMN IF NOT EXISTS hours_note TEXT;
 -- NULL until the owner first saves a menu; until then the storefront shows sample dishes.
 ALTER TABLE store_settings ADD COLUMN IF NOT EXISTS menu_saved_at TIMESTAMPTZ;
 
+-- The store's image library. The files live in Cloudinary; dishes and the logo point here by ID.
+CREATE TABLE IF NOT EXISTS media_assets (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  public_id TEXT NOT NULL UNIQUE,
+  -- Delivery address without any resize options; those are added when the image is shown.
+  url TEXT NOT NULL,
+  name TEXT NOT NULL,
+  format TEXT NOT NULL,
+  width INTEGER NOT NULL CHECK (width > 0),
+  height INTEGER NOT NULL CHECK (height > 0),
+  bytes INTEGER NOT NULL CHECK (bytes > 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (tenant_id, id)
+);
+CREATE INDEX IF NOT EXISTS idx_media_assets_tenant ON media_assets(tenant_id, created_at DESC);
+
 CREATE TABLE IF NOT EXISTS branches (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
@@ -293,6 +310,23 @@ CREATE TABLE IF NOT EXISTS products (
   CHECK (discount_ends_at > discount_starts_at)
 );
 CREATE INDEX IF NOT EXISTS idx_products_category ON products(tenant_id, category_id, sort_order);
+
+-- Library images in use. image_url / logo_url keep a copy of the address so readers need no join.
+-- The (tenant_id, ...) keys stop one store using another store's image.
+ALTER TABLE products ADD COLUMN IF NOT EXISTS image_id UUID;
+ALTER TABLE store_settings ADD COLUMN IF NOT EXISTS logo_id UUID;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'products_image_fkey') THEN
+    ALTER TABLE products ADD CONSTRAINT products_image_fkey
+      FOREIGN KEY (tenant_id, image_id) REFERENCES media_assets(tenant_id, id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'store_settings_logo_fkey') THEN
+    ALTER TABLE store_settings ADD CONSTRAINT store_settings_logo_fkey
+      FOREIGN KEY (tenant_id, logo_id) REFERENCES media_assets(tenant_id, id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
 
 -- Sizes or flavours. When a product has variants, the chosen variant's price applies.
 CREATE TABLE IF NOT EXISTS product_variants (
@@ -534,6 +568,8 @@ CREATE OR REPLACE FUNCTION discounted_price(
 $$ LANGUAGE sql STABLE;
 
 -- Non-archived products with the price to charge and their published rating.
+-- Dropped first: a view built on p.* cannot be replaced after products gains a column.
+DROP VIEW IF EXISTS storefront_products;
 CREATE OR REPLACE VIEW storefront_products AS
 SELECT
   p.*,

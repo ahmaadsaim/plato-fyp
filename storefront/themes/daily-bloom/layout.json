@@ -1,0 +1,77 @@
+{
+  "themeId": "daily-bloom",
+  "templates": {
+    "home": "restaurant-home",
+    "product": "restaurant-product",
+    "category": "restaurant-category"
+  },
+  "pages": {
+    "home": [
+      {
+        "id": "navbar-1",
+        "type": "navbar",
+        "settings": {
+          "variant": "bloom",
+          "announcementText": "Fresh bakes from 7am",
+          "ctaText": "Order ahead",
+          "categoriesLink": "Favourites",
+          "menuLink": "Menu",
+          "offersLink": "Treats",
+          "infoLink": "Visit"
+        }
+      },
+      {
+        "id": "hero-1",
+        "type": "hero",
+        "settings": {
+          "variant": "bloom",
+          "badge": "Baked and brewed in house",
+          "title": "Slow mornings, warm bread",
+          "subtitle": "Small batches, good coffee and a seat by the window.",
+          "primaryButtonText": "Order for pickup",
+          "secondaryButtonText": "Visit the shop",
+          "chefTitle": "Today's bake",
+          "chefText": "Slow-risen overnight sourdough",
+          "image": "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=1200&q=80"
+        }
+      },
+      {
+        "id": "categories-1",
+        "type": "categories",
+        "settings": {
+          "variant": "bloom"
+        }
+      },
+      {
+        "id": "product-grid-1",
+        "type": "product-grid",
+        "settings": {
+          "variant": "bloom",
+          "title": "From the counter",
+          "subtitle": "Made this morning"
+        }
+      },
+      {
+        "id": "promo-1",
+        "type": "promo",
+        "settings": {
+          "variant": "bloom",
+          "eyebrow": "A little treat",
+          "headline": "Your first coffee is on us",
+          "subtext": "Add the code to your first order.",
+          "promoCode": "BLOOM",
+          "expiryText": "Weekdays before noon",
+          "bannerImage": "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=1200&q=80"
+        }
+      },
+      {
+        "id": "footer-1",
+        "type": "footer",
+        "settings": {
+          "variant": "bloom",
+          "caption": "Café & bakery"
+        }
+      }
+    ]
+  }
+}

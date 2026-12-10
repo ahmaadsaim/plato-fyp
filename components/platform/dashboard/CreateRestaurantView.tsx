@@ -5,11 +5,12 @@ import Link from "next/link";
 import { createTenantAction, saveTenantCustomizationAction } from "@/app/actions/tenant";
 import { UploadCloud, Image as ImageIcon, X, ArrowLeft, Store } from "lucide-react";
 import type { ThemeSummary } from "@/lib/theme/types";
+import { rememberStore } from "@/lib/selected-store";
 import { ThemePicker } from "./ThemePicker";
 
 export function CreateRestaurantView({ themes }: { themes: ThemeSummary[] }) {
   const [name, setName] = useState("");
-  const [selectedThemeId, setSelectedThemeId] = useState("modern");
+  const [selectedThemeId, setSelectedThemeId] = useState("crunch-counter");
   const [logo, setLogo] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
   const [createdTenant, setCreatedTenant] = useState<{
@@ -51,6 +52,7 @@ export function CreateRestaurantView({ themes }: { themes: ThemeSummary[] }) {
             logo,
           });
         }
+        rememberStore(res.tenant.slug); // the dashboard should open on the new store
         setCreatedTenant(res.tenant);
       }
     });

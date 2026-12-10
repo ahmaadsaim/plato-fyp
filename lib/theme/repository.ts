@@ -74,6 +74,7 @@ function toSummary(theme: ThemeConfig): ThemeSummary {
     tags: theme.metadata?.tags,
     tokens: theme.tokens,
     templates: theme.layout?.templates,
+    design: theme.layout?.pages?.home?.[0]?.settings?.variant as string | undefined,
   };
 }
 

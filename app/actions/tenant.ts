@@ -4,10 +4,12 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { getTenantUrl } from "@/lib/platform";
 import { createTenantForUser, getTenantBySlugForUser, normalizeThemeSource, updateTenantTheme } from "@/lib/tenant/repository";
-import { getTenantCustomization, saveTenantCustomization } from "@/lib/store-config";
+import { getTenantCustomization, saveTenantCustomization, type ThemeDraft } from "@/lib/store-config";
+import { getStorefrontData } from "@/storefront/data/storefrontData";
 import { getStoreMenu, getStoreProfile, saveStoreMenu, StoreValidationError } from "@/lib/store/repository";
 import type { StoreMenu } from "@/lib/store/types";
 import { demoCategories, demoProducts } from "@/storefront/demo/demoData";
+import { deleteImageFiles, listImageFiles } from "@/lib/media/repository";
 
 export interface TenantActionState {
   error?: string;
@@ -91,12 +93,14 @@ export async function saveTenantCustomizationAction(
   data: {
     name?: string;
     logo?: string;
+    logoId?: string;
     currency?: string;
     cuisine?: string;
     phone?: string;
     address?: string;
     hours?: string;
     headline?: string;
+    content?: ThemeDraft["content"];
     primaryColor?: string;
     secondaryColor?: string;
     buttonColor?: string;
@@ -205,6 +209,21 @@ export async function saveStoreMenuAction(slug: string, menu: StoreMenu) {
   }
 }
 
+/** The website as it would look with these unsaved theme settings. Writes nothing. */
+export async function previewStorefrontAction(slug: string, draft: ThemeDraft) {
+  try {
+    const user = await requireUser();
+    const tenant = await getTenantBySlugForUser(slug, user.id);
+    if (!tenant) return { success: false as const, error: "Tenant not found or not owned by this user." };
+
+    const data = await getStorefrontData(tenant.id, tenant.slug, tenant.name, draft.themeId, draft);
+    return { success: true as const, data };
+  } catch (err) {
+    console.error("[previewStorefrontAction] Error:", err);
+    return { success: false as const, error: "The preview could not be updated." };
+  }
+}
+
 export async function getTenantCustomizationAction(slug: string) {
   try {
     const user = await requireUser();
@@ -251,7 +270,9 @@ export async function deleteTenantAction(
 
   try {
     const { deleteTenantBySlug } = await import("@/lib/tenant/repository");
-    await deleteTenantBySlug(slug, user.id);
+    const imageFiles = await listImageFiles(tenant.id);
+    // Only once the store is really gone, so a failed delete never loses its pictures.
+    if (await deleteTenantBySlug(slug, user.id)) await deleteImageFiles(imageFiles);
   } catch (err) {
     console.warn("[deleteTenantAction] DB delete warning:", err);
   }

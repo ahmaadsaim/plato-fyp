@@ -1,0 +1,7 @@
+{
+  "id": "maison-table",
+  "name": "Maison Table",
+  "description": "Fine dining like a magazine: a full-width photograph, centred type and a printed-style menu.",
+  "tokens": "tokens.json",
+  "layout": "layout.json"
+}

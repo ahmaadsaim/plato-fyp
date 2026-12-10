@@ -9,6 +9,8 @@ export interface MenuItem {
   price: number;
   category: string;
   image: string;
+  /** The library image in use; empty when the address was typed by hand. */
+  imageId?: string;
   isAvailable?: boolean;
   badge?: string;
   dietary?: string[];
@@ -25,6 +27,7 @@ export interface StoreMenu {
 export interface StoreDetails {
   name?: string;
   logo?: string;
+  logoId?: string;
   cuisine?: string;
   phone?: string;
   address?: string;
