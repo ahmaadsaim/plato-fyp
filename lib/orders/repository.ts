@@ -1,4 +1,10 @@
 import { pool } from "@/lib/db";
+import { ORDER_CHANNEL } from "./events";
+
+/** Lets any open Sales panel for this store know its orders changed. */
+async function announce(tenantId: string) {
+  await pool.query("SELECT pg_notify($1, $2)", [ORDER_CHANNEL, tenantId]).catch(() => {});
+}
 
 export class OrderError extends Error {}
 
@@ -79,6 +85,7 @@ export async function placeOrder(tenantId: string, input: OrderInput): Promise<{
       );
     }
     await client.query("COMMIT");
+    void announce(tenantId);
     return { orderNumber: Number(order.rows[0].order_number) };
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});
@@ -196,4 +203,5 @@ export async function setOrderStatus(tenantId: string, orderId: string, status: 
     [orderId, tenantId, status]
   );
   if (!done.rowCount) throw new OrderError("Order not found.");
+  void announce(tenantId);
 }
