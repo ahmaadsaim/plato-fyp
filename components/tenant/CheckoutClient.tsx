@@ -164,10 +164,11 @@ function CheckoutPageContent() {
 
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Email Address <span className="text-gray-400 font-normal">(Optional for receipt)</span>
+                    Email Address <span className="text-gray-400 font-normal">(for your receipt and tracking link)</span>
                   </label>
                   <input
                     type="email"
+                    required
                     name="email"
                     placeholder="john@example.com"
                     value={formData.email}

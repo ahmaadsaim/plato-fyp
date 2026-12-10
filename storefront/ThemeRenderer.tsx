@@ -1,5 +1,6 @@
 "use client";
 
+import type { TrackedOrder } from "@/lib/orders/track";
 import React, { useMemo } from "react";
 import type {
   ThemeConfig,
@@ -24,6 +25,8 @@ export interface ThemeRendererProps {
   className?: string;
   /** The dish shown when `page` is "product". */
   productId?: string;
+  /** The order shown on the tracking page. */
+  track?: TrackedOrder;
 }
 
 /** Pages a theme's layout does not describe still get a top bar, their content and a footer. */
@@ -36,6 +39,11 @@ const FALLBACK_PAGES: Record<string, SectionConfig[]> = {
   checkout: [
     { id: "navbar-1", type: "navbar" },
     { id: "checkout-1", type: "checkout" },
+    { id: "footer-1", type: "footer" },
+  ],
+  track: [
+    { id: "navbar-1", type: "navbar" },
+    { id: "track-1", type: "track" },
     { id: "footer-1", type: "footer" },
   ],
 };
@@ -58,6 +66,7 @@ export function ThemeRenderer({
   categories,
   className = "",
   productId,
+  track,
 }: ThemeRendererProps) {
   // 1. Resolve tokens into CSS custom properties
   const cssVariables = useMemo(() => {
@@ -73,7 +82,11 @@ export function ThemeRenderer({
       };
     }
     const key = page || "home";
-    const resolvedSections = theme.layout?.pages?.[key] || FALLBACK_PAGES[key] || [];
+    // The tracking page is drawn like the checkout of the same design.
+    const fromCheckout = key === "track"
+      ? theme.layout?.pages?.checkout?.map((section) => (section.type === "checkout" ? { ...section, id: "track-1", type: "track" } : section))
+      : undefined;
+    const resolvedSections = theme.layout?.pages?.[key] || fromCheckout || FALLBACK_PAGES[key] || [];
     return {
       pageKey: key,
       sections: resolvedSections,
@@ -107,7 +120,7 @@ export function ThemeRenderer({
       style={cssVariables}
       className={`theme-container ${fontVariables} min-h-screen w-full transition-colors duration-300 ${className}`}
     >
-      <PageProvider value={{ page: pageKey, productId }}>{renderTemplate(sections)}</PageProvider>
+      <PageProvider value={{ page: pageKey, productId, track }}>{renderTemplate(sections)}</PageProvider>
     </div>
   );
 }

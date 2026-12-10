@@ -5,8 +5,10 @@
  * Each design is a "kit": the shapes, type and colours its pages are built from.
  * The structure (what is on the page) is shared so every design stays complete.
  */
-import React, { useState } from "react";
-import { ArrowLeft, Check, Minus, Plus } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import { ArrowLeft, Check, Minus, Plus, Phone } from "lucide-react";
+import { getTrackAction } from "@/app/actions/orders";
+import type { TrackedOrder } from "@/lib/orders/track";
 import type { ProductData, SectionComponentProps } from "@/lib/theme/types";
 import { EditableText as T } from "@/storefront/EditableText";
 import { useCheckout } from "@/storefront/checkout/useCheckout";
@@ -394,7 +396,7 @@ export function makeCheckout(kit: Kit) {
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div><label className={label} htmlFor="co-name">Full name</label><input id="co-name" name="name" required value={formData.name} onChange={handleInputChange} placeholder="Your name" className={field} style={kit.input.style} /></div>
                     <div><label className={label} htmlFor="co-phone">Phone</label><input id="co-phone" name="phone" type="tel" required value={formData.phone} onChange={handleInputChange} placeholder="+1 555 0192" className={field} style={kit.input.style} /></div>
-                    <div className="sm:col-span-2"><label className={label} htmlFor="co-email">Email (optional)</label><input id="co-email" name="email" type="email" value={formData.email} onChange={handleInputChange} placeholder="For your receipt" className={field} style={kit.input.style} /></div>
+                    <div className="sm:col-span-2"><label className={label} htmlFor="co-email">Email</label><input id="co-email" name="email" type="email" required value={formData.email} onChange={handleInputChange} placeholder="We send your receipt and tracking link here" className={field} style={kit.input.style} /></div>
                   </div>
                 </div>
 
@@ -453,7 +455,134 @@ export function makeCheckout(kit: Kit) {
   };
 }
 
-/** Each design's two pages, registered next to its home sections. */
+
+const STEPS: [TrackedOrder["status"], string, string][] = [
+  ["pending", "Order placed", "We sent it to the restaurant"],
+  ["confirmed", "Accepted", "The restaurant said yes"],
+  ["preparing", "Being made", "The kitchen is cooking"],
+  ["ready", "Ready", "Packed and waiting for the rider"],
+  ["out_for_delivery", "On the way", "Your rider is heading to you"],
+  ["completed", "Delivered", "Enjoy your meal"],
+];
+
+const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+/** The customer's page for one order: the slip, and the stages that light up live. */
+export function makeTrack(kit: Kit) {
+  return function TrackPage({ settings = {} }: Props) {
+    const { track } = usePage();
+    const href = useStoreHref();
+    const [order, setOrder] = useState<TrackedOrder | undefined>(track);
+    const token = track?.token;
+
+    const refresh = useCallback(() => {
+      if (token) getTrackAction(token).then((result) => result.success && setOrder(result.order));
+    }, [token]);
+
+    useEffect(() => {
+      if (!token) return;
+      // The server says "changed" the moment the restaurant moves the order along.
+      const live = new EventSource(`/api/orders/live?token=${token}`);
+      live.onmessage = (event) => event.data === "changed" && refresh();
+      live.onopen = refresh;
+      const timer = setInterval(refresh, 60000);
+      return () => {
+        live.close();
+        clearInterval(timer);
+      };
+    }, [token, refresh]);
+
+    if (!order) return null;
+    const money = (n: number) => `${order.store.symbol} ${n.toLocaleString("en", { maximumFractionDigits: 2 })}`;
+    const cancelled = order.status === "cancelled";
+    const current = STEPS.findIndex(([status]) => status === order.status);
+    const reached = (status: string) => order.history.find((h) => h.status === status)?.at ?? (status === "pending" ? order.createdAt : null);
+    const done = order.status === "completed";
+    const editorial = kit.layout === "editorial";
+
+    return (
+      <section style={kit.page}>
+        {kit.rule && <div aria-hidden="true" style={kit.rule} />}
+        <div className={`${kit.wrap} max-w-5xl`}>
+          <p className={kit.eyebrow.className} style={kit.eyebrow.style}>Order #{order.number}</p>
+          <h1 className={`mt-3 ${kit.h1.className}`} style={kit.h1.style}>
+            {cancelled ? "Order cancelled" : done ? <T field="trackDone">{settings.trackDone ?? "Delivered. Enjoy!"}</T> : <T field="trackTitle">{settings.trackTitle ?? "Following your order"}</T>}
+          </h1>
+          <p className={`mt-2 ${editorial ? "text-center italic" : ""}`} style={{ color: c.muted }} aria-live="polite">
+            {cancelled ? "The restaurant could not make this order." : done ? `Thank you, ${order.customerName.split(" ")[0]}.` : order.etaMin ? `Usually ${order.etaMin}-${order.etaMax ?? order.etaMin} minutes. This page updates by itself.` : "This page updates by itself, no need to refresh."}
+          </p>
+
+          <div className="mt-8 grid items-start gap-8 lg:grid-cols-[1fr_24rem]">
+            <div className={kit.card.className} style={kit.card.style}>
+              <div className="mb-5 flex items-center justify-between">
+                <h2 className={kit.h2.className} style={kit.h2.style}>Status</h2>
+                {!cancelled && !done && (
+                  <span className={`inline-flex items-center gap-2 ${kit.tag.className}`} style={kit.tag.style}>
+                    <span className="h-2 w-2 animate-pulse rounded-full" style={{ background: c.primary }} /> Live
+                  </span>
+                )}
+              </div>
+              {cancelled ? (
+                <p className="text-sm" style={{ color: c.muted }}>If you paid, please contact the restaurant about a refund.</p>
+              ) : (
+                <ol>
+                  {STEPS.map(([status, name, hint], index) => {
+                    const state = index < current || done ? "done" : index === current ? "now" : "next";
+                    const at = reached(status);
+                    return (
+                      <li key={status} className="relative flex gap-4 pb-6 last:pb-0">
+                        {index < STEPS.length - 1 && <span aria-hidden="true" className="absolute left-[15px] top-8 h-[calc(100%-2rem)] w-0.5" style={{ background: state === "done" ? c.primary : c.border }} />}
+                        <span
+                          className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${state === "now" ? "animate-pulse" : ""}`}
+                          style={state === "next" ? { background: c.surface, color: c.muted, border: `2px solid ${c.border}` } : { background: c.primary, color: c.onButton }}
+                        >
+                          {state === "done" ? <Check className="h-4 w-4" /> : index + 1}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-baseline justify-between gap-3">
+                            <b style={{ opacity: state === "next" ? 0.5 : 1 }}>{name}</b>
+                            {at && state !== "next" && <small className="opacity-60">{clock(at)}</small>}
+                          </span>
+                          <small className="block" style={{ color: c.muted, opacity: state === "next" ? 0.6 : 1 }}>{hint}</small>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </div>
+
+            <aside className={kit.card.className} style={kit.card.style} aria-label="Your slip">
+              <p className="text-center text-xs font-semibold uppercase tracking-[0.25em]" style={{ color: c.muted }}>{order.store.name}</p>
+              <p className="mt-1 text-center text-2xl font-bold" style={kit.h2.style}>Order #{order.number}</p>
+              <p className="text-center text-xs" style={{ color: c.muted }}>{new Date(order.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</p>
+              <ul className="mt-5 space-y-2 border-y border-dashed py-4 text-sm" style={{ borderColor: c.border }}>
+                {order.items.map((item, index) => (
+                  <li key={index} className="flex justify-between gap-3"><span><b>{item.quantity}×</b> {item.name}</span><span className="shrink-0 font-semibold">{money(item.lineTotal)}</span></li>
+                ))}
+              </ul>
+              <div className="mt-3 space-y-1.5 text-sm">
+                <p className="flex justify-between opacity-80"><span>Subtotal</span><span>{money(order.subtotal)}</span></p>
+                <p className="flex justify-between opacity-80"><span>Delivery</span><span>{order.deliveryFee ? money(order.deliveryFee) : "Free"}</span></p>
+                <p className="flex justify-between text-lg font-bold"><span>Total</span><span style={kit.price}>{money(order.total)}</span></p>
+              </div>
+              <dl className="mt-4 space-y-1 border-t border-dashed pt-4 text-xs" style={{ borderColor: c.border }}>
+                <div className="flex justify-between gap-4"><dt className="opacity-60">Deliver to</dt><dd className="text-right font-semibold">{order.address}</dd></div>
+                <div className="flex justify-between gap-4"><dt className="opacity-60">Payment</dt><dd className="font-semibold uppercase">{order.paymentMethod === "cod" ? "Cash on delivery" : order.paymentMethod} · {order.paymentStatus}</dd></div>
+              </dl>
+              {order.store.phone && (
+                <a href={`tel:${order.store.phone}`} className={`mt-5 inline-flex w-full items-center justify-center gap-2 px-5 py-2.5 text-sm ${kit.ghost.className}`} style={kit.ghost.style}><Phone className="h-4 w-4" /> Call the restaurant</a>
+              )}
+              <a href={`${href("/")}#menu-section`} className={`mt-3 inline-flex w-full items-center justify-center px-5 py-3 ${kit.button.className}`} style={kit.button.style}>Order something else</a>
+            </aside>
+          </div>
+        </div>
+      </section>
+    );
+  };
+}
+
+/** Each design's pages, registered next to its home sections. */
 export const pageSections = Object.fromEntries(
-  Object.entries(kits).map(([name, kit]) => [name, { "product-detail": makeProductDetail(kit), checkout: makeCheckout(kit) }])
+  Object.entries(kits).map(([name, kit]) => [name, { "product-detail": makeProductDetail(kit), checkout: makeCheckout(kit), track: makeTrack(kit) }])
 );
