@@ -39,6 +39,7 @@ export function ThemeStudio({
   slug,
   userName,
   initialFile,
+  initialResult,
   onClose,
   onSaved,
   onApply,
@@ -46,19 +47,21 @@ export function ThemeStudio({
   slug: string;
   userName: string;
   initialFile?: File;
+  /** A theme the assistant has already made, to review straight away. */
+  initialResult?: { theme: ThemeSummary; names: string[]; description: string; report: CheckReport };
   onClose: () => void;
   onSaved: (theme: ThemeSummary) => void;
   onApply: (themeId: string) => void;
 }) {
-  const [step, setStep] = useState<Step>("start");
+  const [step, setStep] = useState<Step>(initialResult ? "review" : "start");
   const [file, setFile] = useState<File | undefined>(initialFile);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [theme, setTheme] = useState<ThemeSummary | null>(null);
-  const [names, setNames] = useState<string[]>([]);
-  const [report, setReport] = useState<CheckReport | null>(null);
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
+  const [theme, setTheme] = useState<ThemeSummary | null>(initialResult?.theme ?? null);
+  const [names, setNames] = useState<string[]>(initialResult?.names ?? []);
+  const [report, setReport] = useState<CheckReport | null>(initialResult?.report ?? null);
+  const [name, setName] = useState(initialResult?.names[0] ?? "");
+  const [description, setDescription] = useState(initialResult?.description ?? "");
   const [visibility, setVisibility] = useState<"public" | "private">("public");
   const [page, setPage] = useState<(typeof PAGES)[number]["id"]>("home");
   const [isSaving, startSaving] = useTransition();
@@ -104,7 +107,7 @@ export function ThemeStudio({
   const draft = useMemo(() => (theme ? draftFromTheme(theme, {}) : null), [theme]);
 
   const close = () => {
-    if (theme && step === "review") void discardThemeAction(theme.id);
+    if (theme && step === "review" && !initialResult) void discardThemeAction(theme.id);
     onClose();
   };
 

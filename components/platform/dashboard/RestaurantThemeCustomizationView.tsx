@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { ArrowLeft, Check, ExternalLink, Globe, Lock, Monitor, Search, Smartphone, Sparkles } from "lucide-react";
+import { ArrowLeft, Check, ExternalLink, Globe, Lock, Monitor, Search, Smartphone } from "lucide-react";
 import type { Tenant } from "@/lib/tenant";
 import {
   getTenantCustomizationAction,
@@ -469,7 +469,7 @@ export function RestaurantThemeCustomizationView({
                   onClick={() => setExploring(true)}
                   className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-zinc-200 px-3 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 cursor-pointer"
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-lime-600" />
+                  <Search className="h-3.5 w-3.5 text-lime-600" strokeWidth={2} />
                   Explore themes
                 </button>
               </section>
