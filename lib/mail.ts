@@ -1,4 +1,5 @@
 import nodemailer, { type Transporter } from "nodemailer";
+import { sendFromStore } from "@/lib/integrations/mail";
 
 /**
  * Sends email through any SMTP service (Gmail, Brevo, Mailgun, Resend, ...). Set in the environment:
@@ -30,8 +31,18 @@ function transporter() {
   }));
 }
 
-/** Never throws: a failed email must not fail an order. Returns whether it was handed to the mail service. */
-export async function sendMail(mail: Mail): Promise<boolean> {
+/**
+ * Never throws: a failed email must not fail an order. Returns whether it was handed to a mail service.
+ * With `store`, the restaurant's own connected address is tried first, then the platform's SMTP.
+ */
+export async function sendMail(mail: Mail, store?: { id: string; name: string }): Promise<boolean> {
+  if (store) {
+    try {
+      if (await sendFromStore(store.id, store.name, mail)) return true;
+    } catch (error) {
+      console.error("[mail] the store's own account failed, using the platform's:", (error as Error).message);
+    }
+  }
   const smtp = transporter();
   if (!smtp) {
     console.info(`[mail] SMTP is not set up, so no email was sent to ${mail.to}: "${mail.subject}"`);

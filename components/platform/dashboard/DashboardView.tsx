@@ -20,6 +20,7 @@ import { DeleteRestaurantModal } from "./DeleteRestaurantModal";
 import { ThemePicker } from "./ThemePicker";
 import { ThemeStudio } from "./ThemeStudio";
 import { SalesView } from "./SalesView";
+import { IntegrationsView } from "./IntegrationsView";
 import { LogoFileButton } from "./LogoFileButton";
 import { PlatoWordmark } from "@/components/ui/PlatoWordmark";
 import type { ThemeSummary } from "@/lib/theme/types";
@@ -33,7 +34,8 @@ export type DashboardTab =
   | "restaurant-menu"
   | "restaurant-theme"
   | "restaurant-details"
-  | "restaurant-media";
+  | "restaurant-media"
+  | "integrations";
 
 const SIDEBAR_KEY = "plato.sidebar-collapsed";
 const sidebarListeners = new Set<() => void>();
@@ -58,6 +60,8 @@ interface DashboardViewProps {
   themes: ThemeSummary[];
   platformDomain: string;
   platformProtocol: "http" | "https";
+  /** Set when the owner returns from connecting an email account. */
+  mailResult?: string;
 }
 
 export function DashboardView({
@@ -67,6 +71,7 @@ export function DashboardView({
   themes: initialThemes,
   platformDomain,
   platformProtocol,
+  mailResult,
 }: DashboardViewProps) {
   const [tenants, setTenants] = useState<Tenant[]>(initialTenants);
   const [selectedTenant, setSelectedTenant] = useState<Tenant | null>(
@@ -79,7 +84,7 @@ export function DashboardView({
   }, [selectedSlug]);
 
   // Active navigation view state
-  const [activeTab, setActiveTab] = useState<DashboardTab>("home");
+  const [activeTab, setActiveTab] = useState<DashboardTab>(mailResult ? "integrations" : "home");
 
   // The theme editor fills the window; this is where its Back button returns to
   const [returnTab, setReturnTab] = useState<DashboardTab>("home");
@@ -318,6 +323,13 @@ export function DashboardView({
               <SalesView key={selectedTenant.slug} slug={selectedTenant.slug} storeName={selectedTenant.name} />
             ) : (
               <p className="text-sm text-zinc-500">Create a store to see its sales here.</p>
+            ))}
+
+          {activeTab === "integrations" &&
+            (selectedTenant ? (
+              <IntegrationsView key={selectedTenant.slug} slug={selectedTenant.slug} storeName={selectedTenant.name} initialMessage={mailResult} />
+            ) : (
+              <p className="text-sm text-zinc-500">Create a store to connect services to it.</p>
             ))}
 
           {/* TAB 3: GENERAL SETTINGS */}

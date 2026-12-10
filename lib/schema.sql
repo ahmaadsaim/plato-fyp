@@ -690,3 +690,14 @@ BEGIN
     EXECUTE format('CREATE TRIGGER set_updated_at BEFORE UPDATE ON %I FOR EACH ROW EXECUTE FUNCTION set_updated_at()', t);
   END LOOP;
 END $$;
+
+-- Each store can send its order emails from its own address. The login details are stored encrypted.
+CREATE TABLE IF NOT EXISTS tenant_mail_connections (
+  tenant_id UUID PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE,
+  provider TEXT NOT NULL CHECK (provider IN ('gmail', 'smtp')),
+  from_email TEXT NOT NULL,
+  secret_enc TEXT NOT NULL,
+  last_error TEXT,
+  last_sent_at TIMESTAMPTZ,
+  connected_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
