@@ -15,7 +15,15 @@ const EDIT_STYLES = `
 const toEditor = (message: object) => window.parent.postMessage(message, window.location.origin);
 
 /** Renders the storefront for the theme editor in the parent window: shows its drafts, reports clicked text. */
-export function StorefrontPreview({ initialData }: { initialData: StorefrontData }) {
+export function StorefrontPreview({
+  initialData,
+  page = "home",
+  productId,
+}: {
+  initialData: StorefrontData;
+  page?: string;
+  productId?: string;
+}) {
   const [data, setData] = useState(initialData);
   const [selected, setSelected] = useState<string | null>(null);
   const [typing, setTyping] = useState<string | null>(null);
@@ -49,6 +57,11 @@ export function StorefrontPreview({ initialData }: { initialData: StorefrontData
 
   return (
     <div
+      // Nothing is ordered from the preview.
+      onSubmitCapture={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
       onClickCapture={(e) => {
         const target = e.target as HTMLElement;
         const text = target.closest<HTMLElement>("[data-edit]");
@@ -71,7 +84,7 @@ export function StorefrontPreview({ initialData }: { initialData: StorefrontData
         <style>{`[data-edit="${selected}"] { outline: 2px solid #3b82f6; }`}</style>
       )}
       <InlineEdit.Provider value={inline}>
-        <Storefront key={data.theme.id} data={data} />
+        <Storefront key={data.theme.id} data={data} page={page} productId={productId} sampleCart={page === "checkout"} />
       </InlineEdit.Provider>
     </div>
   );

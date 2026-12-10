@@ -150,6 +150,57 @@ BEGIN
   END IF;
 END $$;
 
+-- ----------------------------------------------------------------------------
+-- Who made a theme and who may use it.
+--   visibility: 'public' themes are listed in "Explore themes" for every owner;
+--               'private' ones can only be used by their creator.
+--   origin:     'platform' (built in) or 'ai' (made from a reference image).
+--   status:     'draft' while a theme is being reviewed, 'ready' once named and saved.
+-- ----------------------------------------------------------------------------
+ALTER TABLE themes ADD COLUMN IF NOT EXISTS created_by UUID REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE themes ADD COLUMN IF NOT EXISTS creator_name TEXT NOT NULL DEFAULT 'Plato';
+ALTER TABLE themes ADD COLUMN IF NOT EXISTS visibility TEXT NOT NULL DEFAULT 'public';
+ALTER TABLE themes ADD COLUMN IF NOT EXISTS origin TEXT NOT NULL DEFAULT 'platform';
+ALTER TABLE themes ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'ready';
+ALTER TABLE themes ADD COLUMN IF NOT EXISTS best_for TEXT NOT NULL DEFAULT '';
+ALTER TABLE themes ADD COLUMN IF NOT EXISTS check_report JSONB;
+ALTER TABLE themes ADD COLUMN IF NOT EXISTS published_at TIMESTAMPTZ;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.themes'::regclass AND conname = 'themes_visibility_check') THEN
+    ALTER TABLE themes ADD CONSTRAINT themes_visibility_check CHECK (visibility IN ('public', 'private'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.themes'::regclass AND conname = 'themes_origin_check') THEN
+    ALTER TABLE themes ADD CONSTRAINT themes_origin_check CHECK (origin IN ('platform', 'ai'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.themes'::regclass AND conname = 'themes_status_check') THEN
+    ALTER TABLE themes ADD CONSTRAINT themes_status_check CHECK (status IN ('draft', 'ready'));
+  END IF;
+END $$;
+
+CREATE INDEX IF NOT EXISTS themes_library_idx ON themes (visibility, status, published_at DESC);
+
+-- Themes an owner has added to their own list (their own and ones taken from "Explore themes").
+CREATE TABLE IF NOT EXISTS user_themes (
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  theme_id TEXT NOT NULL REFERENCES themes(id) ON DELETE CASCADE ON UPDATE CASCADE,
+  added_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, theme_id)
+);
+
+-- One row per call to the AI, to cap how much each owner can spend and to see what it cost.
+CREATE TABLE IF NOT EXISTS ai_theme_runs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  model TEXT NOT NULL DEFAULT '',
+  prompt_tokens INTEGER NOT NULL DEFAULT 0,
+  completion_tokens INTEGER NOT NULL DEFAULT 0,
+  succeeded BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS ai_theme_runs_user_idx ON ai_theme_runs (user_id, created_at DESC);
+
 -- ============================================================================
 -- Store profile and locations
 -- ============================================================================

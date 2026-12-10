@@ -47,6 +47,31 @@ export const EDITABLE_TEXT = {
       expiryText: "Small print",
     },
   },
+  "product-detail": {
+    label: "Dish page",
+    fields: {
+      backLabel: "Back link",
+      optionsTitle: "Options heading",
+      notesLabel: "Instructions label",
+      addButton: "Add button",
+      relatedTitle: "More dishes heading",
+    },
+  },
+  checkout: {
+    label: "Checkout",
+    fields: {
+      title: "Heading",
+      subtitle: "Description",
+      contactTitle: "Details heading",
+      deliveryTitle: "Delivery heading",
+      paymentTitle: "Payment heading",
+      summaryTitle: "Order heading",
+      placeButton: "Order button",
+      emptyTitle: "Empty basket message",
+      successTitle: "Confirmation heading",
+      successText: "Confirmation text",
+    },
+  },
   footer: {
     label: "Footer",
     fields: {
