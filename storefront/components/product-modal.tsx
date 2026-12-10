@@ -1,7 +1,7 @@
 'use client'
 
 import { X, Minus, Plus } from 'lucide-react'
-import Image from 'next/image'
+import Image from '@/components/ui/MediaImage'
 import { useState, useEffect, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { Product, ProductAddOn, MealOption } from '../types/store'

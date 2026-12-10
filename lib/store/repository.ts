@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import { pool } from "@/lib/db";
 import type { MenuItem, StoreDetails, StoreMenu } from "./types";
+import { findImage, findImageByUrl, importDataUrl } from "@/lib/media/repository";
 
 /**
  * Store profile and menu, in store_settings, branches, categories and products.
@@ -59,6 +60,7 @@ export async function getStoreProfile(tenantId: string): Promise<StoreProfile | 
     const symbol = row.currency_symbol;
     return {
       logo: row.logo_url ?? undefined,
+      logoId: row.logo_id ?? undefined,
       cuisine: row.cuisine ?? undefined,
       phone: row.phone ?? undefined,
       email: row.email ?? undefined,
@@ -82,7 +84,19 @@ export async function saveStoreDetails(tenantId: string, details: StoreDetails):
   const columns: Record<string, unknown> = {};
   const text = (value: string) => value.trim() || null;
 
-  if (details.logo !== undefined) columns.logo_url = text(details.logo);
+  // A logo picked from the library is identified by ID; its address comes from our own record.
+  if (details.logoId) {
+    const image = await findImage(tenantId, details.logoId);
+    if (!image) throw new StoreValidationError("That logo is no longer in your library.");
+    columns.logo_url = image.url;
+    columns.logo_id = image.id;
+  } else if (details.logo !== undefined) {
+    // A directly uploaded logo is moved into the library when Cloudinary is set up.
+    const saved = await importDataUrl(tenantId, details.logo, "Store logo");
+    const url = saved?.url ?? text(details.logo);
+    columns.logo_url = url;
+    columns.logo_id = saved?.id ?? (url ? (await findImageByUrl(tenantId, url))?.id : null) ?? null;
+  }
   if (details.cuisine !== undefined) columns.cuisine = text(details.cuisine);
   if (details.phone !== undefined) columns.phone = text(details.phone);
   if (details.hours !== undefined) columns.hours_note = text(details.hours);
@@ -185,6 +199,7 @@ export async function getStoreMenu(tenantId: string): Promise<PublishedMenu | nu
         category: row.category_name ?? "",
         categoryId: row.category_id ?? "",
         image: row.image_url ?? "",
+        imageId: row.image_id ?? undefined,
         isAvailable: row.is_available,
         featured: row.is_featured,
         badge: row.badge ?? undefined,
@@ -257,12 +272,18 @@ export async function saveStoreMenu(tenantId: string, menu: StoreMenu): Promise<
 
     const kept: string[] = [];
     for (const [order, item] of items.entries()) {
+      // For a library image the ID decides the address, never what the browser sent.
+      const libraryImage = item.imageId ? await findImage(tenantId, item.imageId, client) : null;
+      if (item.imageId && !libraryImage) {
+        throw new StoreValidationError(`The picture on "${item.name}" is no longer in your library.`);
+      }
+
       const values = [
         tenantId,
         categoryIds.get(item.category.trim()) ?? null,
         item.name,
         item.description?.trim() ?? "",
-        item.image || null,
+        libraryImage?.url ?? (item.image || null),
         item.price,
         item.discountType ?? null,
         item.discountType ? item.discountValue : null,
@@ -270,6 +291,7 @@ export async function saveStoreMenu(tenantId: string, menu: StoreMenu): Promise<
         item.dietary ?? [],
         item.isAvailable !== false,
         order,
+        libraryImage?.id ?? null,
       ];
 
       if (UUID_PATTERN.test(item.id)) {
@@ -277,8 +299,8 @@ export async function saveStoreMenu(tenantId: string, menu: StoreMenu): Promise<
         const updated = await client.query(
           `UPDATE products SET category_id = $2, name = $3, description = $4, image_url = $5, price = $6,
              discount_type = $7, discount_value = $8, badge = $9, dietary_tags = $10, is_available = $11,
-             sort_order = $12, archived_at = NULL
-           WHERE tenant_id = $1 AND id = $13 RETURNING id`,
+             sort_order = $12, image_id = $13, archived_at = NULL
+           WHERE tenant_id = $1 AND id = $14 RETURNING id`,
           [...values, item.id]
         );
         if (updated.rows[0]) {
@@ -289,8 +311,8 @@ export async function saveStoreMenu(tenantId: string, menu: StoreMenu): Promise<
 
       const inserted = await client.query(
         `INSERT INTO products (tenant_id, category_id, name, description, image_url, price, discount_type,
-           discount_value, badge, dietary_tags, is_available, sort_order, slug)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
+           discount_value, badge, dietary_tags, is_available, sort_order, image_id, slug)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
         [...values, `${slugify(item.name)}-${randomUUID().slice(0, 8)}`]
       );
       kept.push(inserted.rows[0].id);

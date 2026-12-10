@@ -1,14 +1,17 @@
 import React from "react";
+import { cookies } from "next/headers";
 import { requireUser } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { Tenant } from "@/lib/tenant";
 import { DashboardView } from "@/components/platform/dashboard/DashboardView";
 import { getPlatformDomain } from "@/lib/platform";
 import { getAvailableThemes } from "@/lib/theme/repository";
+import { SELECTED_STORE_COOKIE } from "@/lib/selected-store";
 
 export default async function DashboardPage() {
   const user = await requireUser();
   const themes = await getAvailableThemes();
+  const lastStore = (await cookies()).get(SELECTED_STORE_COOKIE)?.value;
 
   let tenants: Tenant[] = [];
   try {
@@ -25,6 +28,7 @@ export default async function DashboardPage() {
     <DashboardView
       user={user}
       initialTenants={tenants}
+      initialStoreSlug={lastStore}
       themes={themes}
       platformDomain={getPlatformDomain()}
       platformProtocol={process.env.NODE_ENV === "production" ? "https" : "http"}

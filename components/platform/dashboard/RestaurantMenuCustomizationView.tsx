@@ -21,6 +21,8 @@ import {
 import type { Tenant } from "@/lib/tenant";
 import { getStoreMenuAction, saveStoreMenuAction } from "@/app/actions/tenant";
 import type { DiscountType, MenuItem } from "@/lib/store/types";
+import { imageUrl } from "@/lib/media/url";
+import { ImagePicker } from "./ImageLibrary";
 
 interface RestaurantMenuCustomizationViewProps {
   tenant: Tenant;
@@ -55,6 +57,8 @@ export function RestaurantMenuCustomizationView({
   const [itemPrice, setItemPrice] = useState("");
   const [itemDesc, setItemDesc] = useState("");
   const [itemImage, setItemImage] = useState("");
+  const [itemImageId, setItemImageId] = useState<string | undefined>(undefined);
+  const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [itemBadge, setItemBadge] = useState("");
   const [itemDietary, setItemDietary] = useState("");
   const [itemAvailable, setItemAvailable] = useState(true);
@@ -136,6 +140,7 @@ export function RestaurantMenuCustomizationView({
       setItemPrice(item.price.toString());
       setItemDesc(item.description);
       setItemImage(item.image || "");
+      setItemImageId(item.imageId);
       setItemBadge(item.badge || "");
       setItemDietary(item.dietary ? item.dietary.join(", ") : "");
       setItemAvailable(item.isAvailable ?? true);
@@ -148,6 +153,7 @@ export function RestaurantMenuCustomizationView({
       setItemPrice("");
       setItemDesc("");
       setItemImage("https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80");
+      setItemImageId(undefined);
       setItemBadge("");
       setItemDietary("");
       setItemAvailable(true);
@@ -162,7 +168,8 @@ export function RestaurantMenuCustomizationView({
   if (loaded && editRequest && editRequest.nonce !== openedRequest) {
     setOpenedRequest(editRequest.nonce);
     const requested = items.find((item) => item.id === editRequest.itemId);
-    if (requested) openItemModal(requested);
+    // "new" asks for a blank editor.
+    if (requested || editRequest.itemId === "new") openItemModal(requested);
   }
 
   const closeItemModal = () => {
@@ -190,6 +197,7 @@ export function RestaurantMenuCustomizationView({
       price: priceNum,
       description: itemDesc,
       image: itemImage,
+      imageId: itemImageId,
       badge: itemBadge || undefined,
       dietary: dietaryArr.length > 0 ? dietaryArr : undefined,
       isAvailable: itemAvailable,
@@ -454,7 +462,7 @@ export function RestaurantMenuCustomizationView({
                     {/* Dish Image */}
                     {item.image ? (
                       <img
-                        src={item.image}
+                        src={imageUrl(item.image, 128)}
                         alt={item.name}
                         className="w-16 h-16 rounded-xl object-cover border border-zinc-200 flex-shrink-0 bg-zinc-100"
                       />
@@ -698,20 +706,45 @@ export function RestaurantMenuCustomizationView({
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1">
-                    Image URL
-                  </label>
-                  <input
-                    type="url"
-                    value={itemImage}
-                    onChange={(e) => setItemImage(e.target.value)}
-                    placeholder="https://images.unsplash.com/..."
-                    className="w-full px-3 py-1.5 rounded-lg bg-white border border-zinc-300 text-xs text-zinc-900 focus:outline-none focus:border-lime-500"
-                  />
+              <div>
+                <span className="block text-xs font-medium text-zinc-700 mb-1">Picture</span>
+                <div className="flex items-center gap-3">
+                  {itemImage ? (
+                    <img
+                      src={imageUrl(itemImage, 128)}
+                      alt=""
+                      className="w-16 h-16 rounded-xl object-cover border border-zinc-200 bg-zinc-100 flex-shrink-0"
+                    />
+                  ) : (
+                    <div className="w-16 h-16 rounded-xl bg-zinc-100 border border-zinc-200 flex items-center justify-center text-zinc-400 flex-shrink-0">
+                      <Utensils className="w-5 h-5" />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setIsPickerOpen(true)}
+                      className="px-3 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs font-semibold text-zinc-800 hover:bg-zinc-50 cursor-pointer"
+                    >
+                      Choose from library
+                    </button>
+                    <input
+                      type="url"
+                      aria-label="Or paste an image address"
+                      // A library picture is shown by its ID, so its address is not edited here.
+                      value={itemImageId ? "" : itemImage}
+                      onChange={(e) => {
+                        setItemImage(e.target.value);
+                        setItemImageId(undefined);
+                      }}
+                      placeholder={itemImageId ? "Using a library picture" : "Or paste an image address"}
+                      className="w-full px-3 py-1.5 rounded-lg bg-white border border-zinc-300 text-xs text-zinc-900 focus:outline-none focus:border-lime-500"
+                    />
+                  </div>
                 </div>
+              </div>
 
+              <div>
                 <div>
                   <label className="block text-xs font-medium text-zinc-700 mb-1">
                     Dietary Tags (comma-separated)
@@ -762,6 +795,19 @@ export function RestaurantMenuCustomizationView({
             </form>
           </div>
         </div>
+      )}
+
+      {isModalOpen && isPickerOpen && (
+        <ImagePicker
+          slug={tenant.slug}
+          selectedId={itemImageId}
+          onSelect={(image) => {
+            setItemImage(image.url);
+            setItemImageId(image.id);
+            setIsPickerOpen(false);
+          }}
+          onClose={() => setIsPickerOpen(false)}
+        />
       )}
 
       {/* Add Category Modal */}

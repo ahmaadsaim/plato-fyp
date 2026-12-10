@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import Image from 'next/image'
+import Image from '@/components/ui/MediaImage'
 import { useStore } from '../context/StoreContext'
 
 export default function HeroBanner() {

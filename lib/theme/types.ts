@@ -145,6 +145,8 @@ export interface ThemeSummary {
   tags?: string[];
   tokens: ThemeTokens;
   templates?: Record<string, string>;
+  /** Set for themes with their own page design, not just their own colours. */
+  design?: string;
 }
 
 export interface PageConfig {

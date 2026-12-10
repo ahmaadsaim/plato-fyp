@@ -1,0 +1,76 @@
+{
+  "themeId": "maison-table",
+  "templates": {
+    "home": "restaurant-home",
+    "product": "restaurant-product",
+    "category": "restaurant-category"
+  },
+  "pages": {
+    "home": [
+      {
+        "id": "navbar-1",
+        "type": "navbar",
+        "settings": {
+          "variant": "maison",
+          "announcementText": "Dinner and takeaway, nightly from six",
+          "categoriesLink": "Courses",
+          "menuLink": "Menu",
+          "offersLink": "Offers",
+          "infoLink": "Visit"
+        }
+      },
+      {
+        "id": "hero-1",
+        "type": "hero",
+        "settings": {
+          "variant": "maison",
+          "badge": "Seasonal kitchen",
+          "title": "An evening worth lingering over",
+          "subtitle": "A short menu, cooked slowly, from the best of this week's market.",
+          "primaryButtonText": "View the menu",
+          "secondaryButtonText": "Plan your visit",
+          "image": "https://images.unsplash.com/photo-1550966871-3ed3cdb5ed0c?auto=format&fit=crop&w=1800&q=80"
+        }
+      },
+      {
+        "id": "categories-1",
+        "type": "categories",
+        "settings": {
+          "variant": "maison",
+          "eyebrow": "The courses",
+          "title": "À la carte"
+        }
+      },
+      {
+        "id": "product-grid-1",
+        "type": "product-grid",
+        "settings": {
+          "variant": "maison",
+          "title": "This evening",
+          "subtitle": "Our kitchen changes with the market"
+        }
+      },
+      {
+        "id": "promo-1",
+        "type": "promo",
+        "settings": {
+          "variant": "maison",
+          "eyebrow": "An invitation",
+          "headline": "Dessert with our compliments",
+          "subtext": "Quote the word below with your first order.",
+          "promoCode": "MAISON",
+          "expiryText": "Tuesday to Thursday",
+          "bannerImage": "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=1200&q=80"
+        }
+      },
+      {
+        "id": "footer-1",
+        "type": "footer",
+        "settings": {
+          "variant": "maison",
+          "caption": "Dining room & kitchen"
+        }
+      }
+    ]
+  }
+}

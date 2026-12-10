@@ -9,6 +9,8 @@ import type {
   CategoryData,
 } from "@/lib/theme/types";
 import { getSectionComponent, getRegisteredSectionTypes } from "./sectionRegistry";
+import { TextSection } from "./EditableText";
+import type { TextStyle } from "@/lib/theme/editable";
 
 interface SectionRendererProps {
   section: SectionConfig;
@@ -82,7 +84,7 @@ export function SectionRenderer({
   categories,
   index,
 }: SectionRendererProps) {
-  const sectionComponent = getSectionComponent(section.type);
+  const sectionComponent = getSectionComponent(section.type, section.settings?.variant);
 
   if (!sectionComponent) {
     const supported = getRegisteredSectionTypes().join(", ");
@@ -104,15 +106,19 @@ export function SectionRenderer({
 
   return (
     <SectionErrorBoundary sectionId={section.id} sectionType={section.type}>
-      {React.createElement(sectionComponent, {
-        id: section.id,
-        settings: section.settings || {},
-        theme,
-        restaurant,
-        products,
-        categories,
-        index,
-      })}
+      <TextSection.Provider
+        value={{ section: section.type, styles: section.settings?.textStyles as Record<string, TextStyle> | undefined }}
+      >
+        {React.createElement(sectionComponent, {
+          id: section.id,
+          settings: section.settings || {},
+          theme,
+          restaurant,
+          products,
+          categories,
+          index,
+        })}
+      </TextSection.Provider>
     </SectionErrorBoundary>
   );
 }

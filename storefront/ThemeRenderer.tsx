@@ -12,6 +12,7 @@ import type {
 import { resolveThemeCssVariables } from "@/lib/theme/resolveTokens";
 import { HomeTemplate } from "./templates/HomeTemplate";
 import { ClassicHomeTemplate } from "./templates/ClassicHomeTemplate";
+import { fontVariables } from "./designs/fonts";
 
 export interface ThemeRendererProps {
   theme: ThemeConfig;
@@ -86,7 +87,7 @@ export function ThemeRenderer({
     <div
       id="theme-root"
       style={cssVariables}
-      className={`theme-container min-h-screen w-full transition-colors duration-300 ${className}`}
+      className={`theme-container ${fontVariables} min-h-screen w-full transition-colors duration-300 ${className}`}
     >
       {renderTemplate(sections)}
     </div>

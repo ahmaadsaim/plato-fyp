@@ -3,6 +3,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Search, Utensils, PencilLine, LoaderCircle } from "lucide-react";
 import { getStoreMenuAction } from "@/app/actions/tenant";
+import { imageUrl } from "@/lib/media/url";
 import { finalPrice, searchProducts } from "@/lib/store/search";
 import type { MenuItem } from "@/lib/store/types";
 import type { Tenant } from "@/lib/tenant";
@@ -153,7 +154,7 @@ export function ProductSearch({
               >
                 {item.image ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={item.image} alt="" className="w-10 h-10 rounded-lg object-cover bg-zinc-100 flex-shrink-0" />
+                  <img src={imageUrl(item.image, 80)} alt="" className="w-10 h-10 rounded-lg object-cover bg-zinc-100 flex-shrink-0" />
                 ) : (
                   <span className="w-10 h-10 rounded-lg bg-zinc-100 flex items-center justify-center text-zinc-400 flex-shrink-0">
                     <Utensils className="w-4 h-4" />
