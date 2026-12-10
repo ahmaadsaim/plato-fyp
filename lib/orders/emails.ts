@@ -50,7 +50,7 @@ export async function emailOrder(orderId: string, kind: keyof typeof MESSAGES) {
 </div></body></html>`;
 
     const text = `${message.headline}\n\n${message.body}\n\nOrder #${order.number}\n${order.items.map((i) => `${i.quantity} x ${i.name}  ${money(i.lineTotal)}`).join("\n")}\nTotal: ${money(order.total)}\n\nTrack your order: ${link}`;
-    await sendMail({ to: order.customerEmail, subject: `${message.subject} · ${order.store.name} #${order.number}`, html, text });
+    await sendMail({ to: order.customerEmail, subject: `${message.subject} · ${order.store.name} #${order.number}`, html, text }, order.store);
   } catch (error) {
     console.error("[orders] email failed:", (error as Error).message);
   }

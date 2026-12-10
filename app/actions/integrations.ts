@@ -1,0 +1,102 @@
+"use server";
+
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
+import { requireUser } from "@/lib/auth";
+import { getTenantBySlugForUser } from "@/lib/tenant/repository";
+import { canStoreSecrets } from "@/lib/crypto";
+import { sendMail } from "@/lib/mail";
+import { getMailConnection, removeMailConnection, saveMailConnection, verifySmtp, type MailConnection } from "@/lib/integrations/mail";
+
+async function ownStore(slug: string) {
+  const user = await requireUser();
+  const tenant = await getTenantBySlugForUser(slug, user.id);
+  return tenant ? { user, tenant } : null;
+}
+
+export interface MailStatus {
+  connection: MailConnection | null;
+  /** Whether "Continue with Google" is set up on this platform. */
+  googleReady: boolean;
+  /** Whether logins can be stored safely. */
+  canStore: boolean;
+}
+
+export async function getMailStatusAction(slug: string): Promise<{ success: true; status: MailStatus } | { success: false; error: string }> {
+  const own = await ownStore(slug);
+  if (!own) return { success: false, error: "Store not found." };
+  return {
+    success: true,
+    status: {
+      connection: await getMailConnection(own.tenant.id),
+      googleReady: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.APP_URL),
+      canStore: canStoreSecrets(),
+    },
+  };
+}
+
+/** Stops a store owner from aiming our server at machines inside our own network. */
+async function isPublicHost(host: string) {
+  if (process.env.NODE_ENV !== "production") return true;
+  try {
+    const addresses = isIP(host) ? [{ address: host }] : await lookup(host, { all: true });
+    return addresses.every(({ address }) => !/^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.|::1$|fc|fd|fe80)/i.test(address));
+  } catch {
+    return false;
+  }
+}
+
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/** Connects any address through its SMTP login (Outlook, Zoho, Yahoo, a company domain, ...). Checked before saving. */
+export async function connectSmtpAction(slug: string, input: { email: string; host: string; port: number; user: string; password: string; consent: boolean }) {
+  try {
+    const own = await ownStore(slug);
+    if (!own) return { success: false as const, error: "Store not found." };
+    if (!input.consent) return { success: false as const, error: "Please tick the box to allow us to send order emails for your store." };
+    if (!canStoreSecrets()) return { success: false as const, error: "Saving logins is not set up on this server (INTEGRATIONS_SECRET)." };
+
+    const email = input.email.trim().toLowerCase();
+    const host = input.host.trim();
+    const port = Math.floor(Number(input.port));
+    if (!emailPattern.test(email)) return { success: false as const, error: "Enter a valid email address." };
+    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(host) || !(port > 0 && port < 65536)) return { success: false as const, error: "Enter the mail server and its port." };
+    if (!(await isPublicHost(host))) return { success: false as const, error: "That mail server address is not allowed." };
+    if (!input.password) return { success: false as const, error: "Enter the password (use an app password if your provider asks for one)." };
+
+    const secret = { provider: "smtp" as const, host, port, user: (input.user || email).trim(), pass: input.password };
+    try {
+      await verifySmtp(secret);
+    } catch (error) {
+      return { success: false as const, error: `The mail server did not accept this login: ${(error as Error).message}` };
+    }
+    await saveMailConnection(own.tenant.id, email, secret);
+    return { success: true as const };
+  } catch (error) {
+    console.error("[integrations]", error);
+    return { success: false as const, error: "Could not connect this email. Please try again." };
+  }
+}
+
+/** Sends a short message to the owner through the connected account, to prove it works. */
+export async function sendTestMailAction(slug: string) {
+  const own = await ownStore(slug);
+  if (!own) return { success: false as const, error: "Store not found." };
+  const connection = await getMailConnection(own.tenant.id);
+  if (!connection) return { success: false as const, error: "Connect an email first." };
+  const text = `This is a test from ${own.tenant.name}. Your customers' order emails will now come from ${connection.fromEmail}.`;
+  const sent = await sendMail(
+    { to: own.user.email, subject: `Test email from ${own.tenant.name}`, text, html: `<p style="font-family:Arial,sans-serif">${text}</p>` },
+    { id: own.tenant.id, name: own.tenant.name }
+  );
+  const after = await getMailConnection(own.tenant.id);
+  if (!sent || after?.lastError) return { success: false as const, error: after?.lastError ?? "The email could not be sent." };
+  return { success: true as const, to: own.user.email };
+}
+
+export async function disconnectMailAction(slug: string) {
+  const own = await ownStore(slug);
+  if (!own) return { success: false as const, error: "Store not found." };
+  await removeMailConnection(own.tenant.id);
+  return { success: true as const };
+}
