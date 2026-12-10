@@ -11,7 +11,8 @@ export class CustomThemeError extends Error {}
 
 const MAX_IMAGE_CHARS = 2_000_000;
 const DAILY_LIMIT = () => Number(process.env.AI_THEME_DAILY_LIMIT) || 20;
-const MAX_OUTPUT_TOKENS = () => Number(process.env.AI_THEME_MAX_OUTPUT_TOKENS) || 1400;
+// The design is a long answer and a reasoning model also spends tokens thinking, so never go below this.
+const MAX_OUTPUT_TOKENS = () => Math.max(6000, Number(process.env.AI_THEME_MAX_OUTPUT_TOKENS) || 0);
 const IMAGE_DETAIL = () => (process.env.AI_THEME_IMAGE_DETAIL === "low" ? "low" : "high");
 
 /**
