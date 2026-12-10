@@ -520,6 +520,9 @@ CREATE TABLE IF NOT EXISTS orders (
   CHECK (total = subtotal - discount_total + delivery_fee + tax_total),
   CHECK (fulfilment_type <> 'delivery' OR delivery_address IS NOT NULL)
 );
+-- A long random address for the customer's tracking page and emails; knowing it is the only way in.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS track_token TEXT NOT NULL DEFAULT replace(gen_random_uuid()::text, '-', '');
+CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_track_token ON orders(track_token);
 CREATE INDEX IF NOT EXISTS idx_orders_recent ON orders(tenant_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(tenant_id, status, created_at);
 CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders(customer_id);

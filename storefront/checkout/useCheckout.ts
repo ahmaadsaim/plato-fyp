@@ -43,6 +43,7 @@ export function useCheckout() {
     setError(null);
 
     // Save the order for the store owner first. The sample store (no real address) has nowhere to save to.
+    let trackToken: string | null = null;
     const slug = config.storeId;
     if (slug && slug !== "default") {
       const saved = await placeOrderAction(slug, {
@@ -56,6 +57,7 @@ export function useCheckout() {
         return;
       }
       setOrderNumber(saved.orderNumber);
+      trackToken = saved.token;
     }
     // The basket is emptied below, so keep what was ordered for the confirmation.
     setPlacedTotal(cartTotal);
@@ -78,6 +80,7 @@ export function useCheckout() {
       window.open(whatsappUrl, "_blank");
       setIsSubmitting(false);
       setOrderPlaced(true);
+      if (trackToken) router.push(href(`/order/${trackToken}`));
       return;
     }
 
@@ -85,9 +88,8 @@ export function useCheckout() {
     setOrderPlaced(true);
     clearCart();
 
-    setTimeout(() => {
-      router.push(href("/"));
-    }, 6000);
+    // Real orders go straight to their live tracking page; the sample store returns to its menu.
+    setTimeout(() => router.push(trackToken ? href(`/order/${trackToken}`) : href("/")), trackToken ? 0 : 6000);
   };
 
   return {

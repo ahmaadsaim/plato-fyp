@@ -2,9 +2,9 @@ import { EventEmitter } from "node:events";
 import { Client } from "pg";
 
 /**
- * Tells the Sales panel the moment a store's orders change.
- * PostgreSQL carries the message (NOTIFY), so it works across several server processes.
- * One listening connection is shared by every open Sales panel.
+ * Tells open pages the moment an order changes: the owner's Sales panel and the customer's
+ * tracking page. PostgreSQL carries the message (NOTIFY), so it works across several server
+ * processes. One listening connection is shared by every open page.
  */
 const CHANNEL = "plato_orders";
 
@@ -29,7 +29,10 @@ async function connect() {
     client.on("error", lost);
     client.on("end", lost);
     client.on("notification", (message) => {
-      if (message.channel === CHANNEL && message.payload) state.emitter.emit("change", message.payload);
+      if (message.channel !== CHANNEL || !message.payload) return;
+      // "<store id>:<order id>"
+      const [tenantId, orderId] = message.payload.split(":");
+      state.emitter.emit("change", tenantId, orderId);
     });
     await client.connect();
     await client.query(`LISTEN ${CHANNEL}`);
@@ -41,14 +44,19 @@ async function connect() {
   }
 }
 
-/** Calls `onChange` whenever the store's orders change. Returns a function that stops listening. */
-export function watchOrders(tenantId: string, onChange: () => void): () => void {
-  const listener = (id: string) => id === tenantId && onChange();
+function watch(matches: (tenantId: string, orderId: string) => boolean, onChange: () => void) {
+  const listener = (tenantId: string, orderId: string) => matches(tenantId, orderId) && onChange();
   state.emitter.on("change", listener);
   void connect();
   return () => {
     state.emitter.off("change", listener);
   };
 }
+
+/** Calls `onChange` whenever any order of the store changes. Returns a function that stops listening. */
+export const watchOrders = (tenantId: string, onChange: () => void) => watch((t) => t === tenantId, onChange);
+
+/** Calls `onChange` whenever this one order changes. */
+export const watchOrder = (orderId: string, onChange: () => void) => watch((_t, o) => o === orderId, onChange);
 
 export const ORDER_CHANNEL = CHANNEL;
