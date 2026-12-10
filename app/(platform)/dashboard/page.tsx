@@ -10,7 +10,7 @@ import { SELECTED_STORE_COOKIE } from "@/lib/selected-store";
 
 export default async function DashboardPage() {
   const user = await requireUser();
-  const themes = await getAvailableThemes();
+  const themes = await getAvailableThemes(user.id);
   const lastStore = (await cookies()).get(SELECTED_STORE_COOKIE)?.value;
 
   let tenants: Tenant[] = [];

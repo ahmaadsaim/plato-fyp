@@ -3,7 +3,8 @@
   "templates": {
     "home": "restaurant-home",
     "product": "restaurant-product",
-    "category": "restaurant-category"
+    "category": "restaurant-category",
+    "checkout": "restaurant-checkout"
   },
   "pages": {
     "home": [
@@ -12,7 +13,7 @@
         "type": "navbar",
         "settings": {
           "variant": "crunch",
-          "announcementText": "🍗 Hot, crisp and ready in 20 minutes",
+          "announcementText": "\ud83c\udf57 Hot, crisp and ready in 20 minutes",
           "ctaText": "Start order",
           "categoriesLink": "Craving",
           "menuLink": "Menu",
@@ -66,6 +67,66 @@
       },
       {
         "id": "footer-1",
+        "type": "footer",
+        "settings": {
+          "variant": "crunch",
+          "caption": "Crisp. Hot. Every time."
+        }
+      }
+    ],
+    "product": [
+      {
+        "id": "navbar-product",
+        "type": "navbar",
+        "settings": {
+          "variant": "crunch",
+          "announcementText": "\ud83c\udf57 Hot, crisp and ready in 20 minutes",
+          "ctaText": "Start order",
+          "categoriesLink": "Craving",
+          "menuLink": "Menu",
+          "offersLink": "Deals",
+          "infoLink": "Find us"
+        }
+      },
+      {
+        "id": "product-detail-1",
+        "type": "product-detail",
+        "settings": {
+          "variant": "crunch"
+        }
+      },
+      {
+        "id": "footer-product",
+        "type": "footer",
+        "settings": {
+          "variant": "crunch",
+          "caption": "Crisp. Hot. Every time."
+        }
+      }
+    ],
+    "checkout": [
+      {
+        "id": "navbar-checkout",
+        "type": "navbar",
+        "settings": {
+          "variant": "crunch",
+          "announcementText": "\ud83c\udf57 Hot, crisp and ready in 20 minutes",
+          "ctaText": "Start order",
+          "categoriesLink": "Craving",
+          "menuLink": "Menu",
+          "offersLink": "Deals",
+          "infoLink": "Find us"
+        }
+      },
+      {
+        "id": "checkout-1",
+        "type": "checkout",
+        "settings": {
+          "variant": "crunch"
+        }
+      },
+      {
+        "id": "footer-checkout",
         "type": "footer",
         "settings": {
           "variant": "crunch",

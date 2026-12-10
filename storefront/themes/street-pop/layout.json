@@ -3,7 +3,8 @@
   "templates": {
     "home": "restaurant-home",
     "product": "restaurant-product",
-    "category": "restaurant-category"
+    "category": "restaurant-category",
+    "checkout": "restaurant-checkout"
   },
   "pages": {
     "home": [
@@ -12,7 +13,7 @@
         "type": "navbar",
         "settings": {
           "variant": "street",
-          "announcementText": "Open late ★ Cash or card ★ Hot off the grill",
+          "announcementText": "Open late \u2605 Cash or card \u2605 Hot off the grill",
           "ctaText": "Grab a bite",
           "categoriesLink": "Picks",
           "menuLink": "Menu",
@@ -65,6 +66,64 @@
       },
       {
         "id": "footer-1",
+        "type": "footer",
+        "settings": {
+          "variant": "street"
+        }
+      }
+    ],
+    "product": [
+      {
+        "id": "navbar-product",
+        "type": "navbar",
+        "settings": {
+          "variant": "street",
+          "announcementText": "Open late \u2605 Cash or card \u2605 Hot off the grill",
+          "ctaText": "Grab a bite",
+          "categoriesLink": "Picks",
+          "menuLink": "Menu",
+          "offersLink": "Deals",
+          "infoLink": "Find us"
+        }
+      },
+      {
+        "id": "product-detail-1",
+        "type": "product-detail",
+        "settings": {
+          "variant": "street"
+        }
+      },
+      {
+        "id": "footer-product",
+        "type": "footer",
+        "settings": {
+          "variant": "street"
+        }
+      }
+    ],
+    "checkout": [
+      {
+        "id": "navbar-checkout",
+        "type": "navbar",
+        "settings": {
+          "variant": "street",
+          "announcementText": "Open late \u2605 Cash or card \u2605 Hot off the grill",
+          "ctaText": "Grab a bite",
+          "categoriesLink": "Picks",
+          "menuLink": "Menu",
+          "offersLink": "Deals",
+          "infoLink": "Find us"
+        }
+      },
+      {
+        "id": "checkout-1",
+        "type": "checkout",
+        "settings": {
+          "variant": "street"
+        }
+      },
+      {
+        "id": "footer-checkout",
         "type": "footer",
         "settings": {
           "variant": "street"

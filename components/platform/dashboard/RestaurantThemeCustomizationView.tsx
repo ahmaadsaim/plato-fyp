@@ -1,13 +1,14 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { ArrowLeft, Check, ExternalLink, Monitor, Smartphone } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { ArrowLeft, Check, ExternalLink, Globe, Lock, Monitor, Search, Smartphone, Sparkles } from "lucide-react";
 import type { Tenant } from "@/lib/tenant";
 import {
   getTenantCustomizationAction,
   previewStorefrontAction,
   saveTenantCustomizationAction,
 } from "@/app/actions/tenant";
+import { getThemeLibraryAction, setThemeVisibilityAction } from "@/app/actions/themes";
 import type { StorefrontData, ThemeSummary } from "@/lib/theme/types";
 import { themePalette, type FontStyle } from "@/lib/theme/palette";
 import type { ThemeDraft } from "@/lib/store-config";
@@ -42,8 +43,17 @@ const DEVICES = [
 
 type Device = (typeof DEVICES)[number]["id"];
 
+/** The pages of a theme, each shown in the preview with sample content. */
+const PAGES = [
+  { id: "home", label: "Home" },
+  { id: "product", label: "Dish" },
+  { id: "checkout", label: "Checkout" },
+] as const;
+
+type PreviewPage = (typeof PAGES)[number]["id"];
+
 /** The editable settings a theme starts with. */
-function draftFromTheme(theme: ThemeSummary, content: StoreContent): ThemeDraft {
+export function draftFromTheme(theme: ThemeSummary, content: StoreContent): ThemeDraft {
   const palette = themePalette(theme.tokens);
   return {
     themeId: theme.id,
@@ -64,6 +74,8 @@ interface RestaurantThemeCustomizationViewProps {
   themes: ThemeSummary[];
   platformDomain: string;
   platformProtocol: string;
+  /** A theme to try straight away, such as one the owner has just made. */
+  tryThemeId?: string | null;
   onBack: () => void;
 }
 
@@ -72,15 +84,29 @@ export function RestaurantThemeCustomizationView({
   themes,
   platformDomain,
   platformProtocol,
+  tryThemeId,
   onBack,
 }: RestaurantThemeCustomizationViewProps) {
   // `saved` is what the website shows now, `draft` what the owner is trying out.
   const [saved, setSaved] = useState<ThemeDraft | null>(null);
   const [draft, setDraft] = useState<ThemeDraft | null>(null);
   const [device, setDevice] = useState<Device>("desktop");
+  const [previewPage, setPreviewPage] = useState<PreviewPage>("home");
   const [error, setError] = useState<string | null>(null);
   const [justSaved, setJustSaved] = useState(false);
   const [isSaving, startSaving] = useTransition();
+
+  // Themes taken from "Explore themes" in this visit, and visibility changes made to the owner's own.
+  const [taken, setTaken] = useState<ThemeSummary[]>([]);
+  const [visibilityOf, setVisibilityOf] = useState<Record<string, "public" | "private">>({});
+  const [exploring, setExploring] = useState(false);
+  const myThemes = useMemo(
+    () =>
+      [...pickableThemes(themes), ...taken.filter((t) => !themes.some((m) => m.id === t.id))].map((t) =>
+        visibilityOf[t.id] ? { ...t, visibility: visibilityOf[t.id] } : t
+      ),
+    [themes, taken, visibilityOf]
+  );
 
   const isDirty = !!draft && !!saved && JSON.stringify(draft) !== JSON.stringify(saved);
 
@@ -101,12 +127,13 @@ export function RestaurantThemeCustomizationView({
       if (data.secondaryColor) next.secondaryColor = data.secondaryColor;
       if (data.tokensOverride?.typography && data.fontStyle) next.fontStyle = data.fontStyle as FontStyle;
       setSaved(next);
-      setDraft(next);
+      const tryTheme = tryThemeId && tryThemeId !== next.themeId ? themes.find((t) => t.id === tryThemeId) : undefined;
+      setDraft(tryTheme ? draftFromTheme(tryTheme, next.content) : next);
     });
     return () => {
       cancelled = true;
     };
-  }, [tenant.slug, tenant.theme_id, themes]);
+  }, [tenant.slug, tenant.theme_id, themes, tryThemeId]);
 
   // The text clicked in the preview, and what it currently reads there
   const [selected, setSelected] = useState<{ key: string; shown: string } | null>(null);
@@ -242,6 +269,27 @@ export function RestaurantThemeCustomizationView({
           <p className="truncate text-[11px] text-zinc-500">{tenant.name}</p>
         </div>
 
+        <div role="radiogroup" aria-label="Page" className="flex rounded-lg bg-zinc-100 p-0.5">
+          {PAGES.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              data-texture-disabled
+              role="radio"
+              aria-checked={previewPage === id}
+              onClick={() => {
+                setSelected(null);
+                setPreviewPage(id);
+              }}
+              className={`rounded-md px-2.5 py-1 text-xs font-semibold cursor-pointer transition-colors ${
+                previewPage === id ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-900"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
         <div role="radiogroup" aria-label="Preview size" className="flex rounded-lg bg-zinc-100 p-0.5">
           {DEVICES.map(({ id, label, Icon }) => (
             <button
@@ -300,6 +348,16 @@ export function RestaurantThemeCustomizationView({
         <aside className="order-2 w-full shrink-0 space-y-7 overflow-y-auto border-zinc-200 bg-white p-5 lg:order-1 lg:w-80 lg:border-r">
           {!draft ? (
             <p className="text-xs text-zinc-500">{error ? "" : "Loading your theme..."}</p>
+          ) : exploring ? (
+            <ExploreThemes
+              ownedIds={myThemes.map((t) => t.id)}
+              onBack={() => setExploring(false)}
+              onUse={(theme) => {
+                setTaken((current) => (current.some((t) => t.id === theme.id) ? current : [...current, theme]));
+                change(draftFromTheme(theme, draft.content));
+                setExploring(false);
+              }}
+            />
           ) : selected && selectedName ? (
             <TextEditorPanel
               key={selected.key}
@@ -338,10 +396,10 @@ export function RestaurantThemeCustomizationView({
               </p>
 
               <section>
-                <h3 className="text-xs font-bold text-zinc-900">Themes</h3>
+                <h3 className="text-xs font-bold text-zinc-900">Your themes</h3>
                 <p className="mb-3 text-[11px] text-zinc-500">Each one lays out your website differently.</p>
                 <div role="radiogroup" aria-label="Themes" className="grid grid-cols-2 gap-3">
-                  {pickableThemes(themes).map((theme) => {
+                  {myThemes.map((theme) => {
                     const selected = theme.id === draft.themeId;
                     return (
                       <button
@@ -355,22 +413,65 @@ export function RestaurantThemeCustomizationView({
                         className="group text-left cursor-pointer"
                       >
                         <span
-                          className={`block overflow-hidden rounded-xl border transition-all ${
+                          className={`relative block overflow-hidden rounded-xl border transition-all ${
                             selected
                               ? "border-lime-500 ring-2 ring-lime-500/30"
                               : "border-zinc-200 group-hover:-translate-y-0.5 group-hover:shadow-md"
                           }`}
                         >
                           <ThemeThumbnail theme={theme} />
+                          {theme.origin === "ai" && (
+                            <span className="absolute left-1 top-1 flex items-center gap-0.5 rounded-full bg-black/70 px-1.5 py-0.5 text-[9px] font-semibold text-white">
+                              {theme.visibility === "private" ? <Lock className="h-2.5 w-2.5" /> : <Globe className="h-2.5 w-2.5" />}
+                              {theme.visibility === "private" ? "Private" : "Public"}
+                            </span>
+                          )}
                         </span>
                         <span className="mt-1.5 flex items-center justify-between gap-1">
                           <span className="truncate text-[11px] font-semibold text-zinc-800">{theme.name}</span>
                           {selected && <Check className="h-3 w-3 shrink-0 text-lime-600" />}
                         </span>
+                        <span className="block truncate text-[10px] text-zinc-400">
+                          by {theme.mine ? "you" : theme.creatorName ?? "Plato"}
+                        </span>
                       </button>
                     );
                   })}
                 </div>
+
+                {(() => {
+                  const current = myThemes.find((t) => t.id === draft.themeId);
+                  if (!current?.mine) return null;
+                  const next = current.visibility === "private" ? "public" : "private";
+                  return (
+                    <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-zinc-50 px-3 py-2">
+                      <span className="text-[11px] text-zinc-600">
+                        {current.visibility === "private" ? "Only you can use this theme" : "Everyone can find this theme"}
+                      </span>
+                      <button
+                        type="button"
+                        className="text-[11px] font-semibold text-zinc-900 underline underline-offset-2 cursor-pointer"
+                        onClick={async () => {
+                          const result = await setThemeVisibilityAction(current.id, next);
+                          if (!result.success) return setError(result.error);
+                          setVisibilityOf((v) => ({ ...v, [current.id]: next }));
+                        }}
+                      >
+                        Make {next}
+                      </button>
+                    </div>
+                  );
+                })()}
+
+                <button
+                  type="button"
+                  data-texture-disabled
+                  onClick={() => setExploring(true)}
+                  className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-zinc-200 px-3 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 cursor-pointer"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-lime-600" />
+                  Explore themes
+                </button>
               </section>
 
               <section>
@@ -429,7 +530,7 @@ export function RestaurantThemeCustomizationView({
             >
               <iframe
                 ref={frame}
-                src={`/preview/${tenant.slug}`}
+                src={`/preview/${tenant.slug}?page=${previewPage}`}
                 title={`Preview of ${tenant.name}`}
                 className="origin-top-left border-0"
                 style={{
@@ -442,6 +543,94 @@ export function RestaurantThemeCustomizationView({
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Every public theme made by anyone, to search and take. */
+function ExploreThemes({
+  ownedIds,
+  onBack,
+  onUse,
+}: {
+  ownedIds: string[];
+  onBack: () => void;
+  onUse: (theme: ThemeSummary) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const [themes, setThemes] = useState<ThemeSummary[] | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const result = await getThemeLibraryAction(search);
+      if (cancelled) return;
+      if (!result.success) return setFailed(result.error);
+      setFailed(null);
+      setThemes(result.themes);
+    }, search ? 250 : 0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [search]);
+
+  return (
+    <div className="space-y-4">
+      <button type="button" data-texture-disabled onClick={onBack} className="flex items-center gap-1.5 text-xs font-semibold text-zinc-600 hover:text-zinc-900 cursor-pointer">
+        <ArrowLeft className="h-3.5 w-3.5" />
+        Your themes
+      </button>
+      <div>
+        <h3 className="text-xs font-bold text-zinc-900">Explore themes</h3>
+        <p className="text-[11px] text-zinc-500">Themes shared by other store owners. Take one and it joins your list.</p>
+      </div>
+      <label className="flex items-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 focus-within:border-lime-500">
+        <Search className="h-3.5 w-3.5 text-zinc-400" />
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search by name, creator or style"
+          aria-label="Search themes"
+          className="w-full bg-transparent text-xs focus:outline-none"
+        />
+      </label>
+      {failed && <p role="alert" className="text-xs text-red-600">{failed}</p>}
+      {!themes ? (
+        <p className="text-xs text-zinc-500">Loading themes...</p>
+      ) : themes.length === 0 ? (
+        <p className="rounded-xl bg-zinc-50 px-3 py-6 text-center text-xs text-zinc-500">
+          {search ? "No themes match that search." : "No shared themes yet. Be the first: make one from Home."}
+        </p>
+      ) : (
+        <ul className="space-y-3">
+          {themes.map((theme) => {
+            const owned = ownedIds.includes(theme.id);
+            return (
+              <li key={theme.id} className="overflow-hidden rounded-xl border border-zinc-200">
+                <ThemeThumbnail theme={theme} />
+                <div className="space-y-1 p-3">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="truncate text-xs font-bold text-zinc-900">{theme.name}</span>
+                    <span className="shrink-0 text-[10px] text-zinc-400">{theme.uses ?? 0} {theme.uses === 1 ? "store" : "stores"}</span>
+                  </div>
+                  <p className="text-[11px] text-zinc-500">by {theme.mine ? "you" : theme.creatorName}{theme.bestFor ? ` · best for ${theme.bestFor}` : ""}</p>
+                  {theme.description && <p className="text-[11px] leading-snug text-zinc-600">{theme.description}</p>}
+                  <button
+                    type="button"
+                    data-texture-disabled
+                    onClick={() => onUse(theme)}
+                    className="mt-1 w-full rounded-lg bg-zinc-900 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-zinc-700 cursor-pointer"
+                  >
+                    {owned ? "Try it" : "Use this theme"}
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }

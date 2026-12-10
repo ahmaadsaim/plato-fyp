@@ -8,6 +8,11 @@ import { ThemeRenderer } from "./ThemeRenderer";
 export interface StorefrontProps {
   data: StorefrontData;
   className?: string;
+  /** "home", "product" or "checkout". */
+  page?: string;
+  productId?: string;
+  /** Dishes already in the basket, for showing the checkout in the theme editor. */
+  sampleCart?: boolean;
 }
 
 /**
@@ -16,15 +21,17 @@ export interface StorefrontProps {
  * 1. StoreProvider for cart, ordering, and branch state
  * 2. ThemeRenderer for dynamic JSON-driven layout, sections & design tokens
  */
-export function Storefront({ data, className = "" }: StorefrontProps) {
+export function Storefront({ data, className = "", page = "home", productId, sampleCart }: StorefrontProps) {
   return (
-    <StoreProvider initialConfig={data.storeConfig}>
+    <StoreProvider initialConfig={data.storeConfig} sampleCart={sampleCart}>
       <ThemeRenderer
         theme={data.theme}
         restaurant={data.restaurant}
         products={data.products}
         categories={data.categories}
         className={className}
+        page={page}
+        productId={productId}
       />
     </StoreProvider>
   );
