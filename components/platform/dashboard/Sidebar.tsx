@@ -10,6 +10,7 @@ import {
   type LucideIcon,
   Package,
   Palette,
+  Plug,
   Settings,
   Store,
 } from "lucide-react";
@@ -23,6 +24,7 @@ const STORE_LINKS: { tab: DashboardTab; label: string; icon: LucideIcon }[] = [
   { tab: "restaurant-media", label: "Image Library", icon: Images },
   { tab: "restaurant-theme", label: "Theme & Design", icon: Palette },
   { tab: "restaurant-details", label: "Store Details", icon: Store },
+  { tab: "integrations", label: "Integrations", icon: Plug },
 ];
 
 export function Sidebar({
