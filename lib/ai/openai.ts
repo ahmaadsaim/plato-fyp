@@ -20,7 +20,7 @@ export function getAiConfig(): AiConfig | null {
   return { key, model, baseUrl: (process.env.OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1").replace(/\/$/, "") };
 }
 
-type Message = { role: "system" | "user"; content: string | Array<Record<string, unknown>> };
+type Message = { role: "system" | "user" | "assistant"; content: string | Array<Record<string, unknown>> };
 
 /** One chat request that must answer in JSON. Returns the text and what it cost in tokens. */
 export async function askJson(config: AiConfig, messages: Message[], maxOutputTokens: number) {
@@ -63,4 +63,82 @@ export async function askJson(config: AiConfig, messages: Message[], maxOutputTo
     );
   }
   return { text, promptTokens: body.usage?.prompt_tokens ?? 0, completionTokens: body.usage?.completion_tokens ?? 0 };
+}
+
+/**
+ * A chat request whose answer arrives in pieces. `onToken` is called with each piece as it comes.
+ * Returns the whole text and what the request cost in tokens.
+ */
+export async function streamChat(
+  config: AiConfig,
+  messages: Message[],
+  maxOutputTokens: number,
+  onToken: (piece: string) => void
+) {
+  let response: Response;
+  try {
+    response = await fetch(`${config.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.key}` },
+      body: JSON.stringify({
+        model: config.model,
+        messages,
+        stream: true,
+        stream_options: { include_usage: true },
+        max_completion_tokens: maxOutputTokens,
+      }),
+      signal: AbortSignal.timeout(90_000),
+    });
+  } catch {
+    throw new AiError("The AI did not answer in time. Please try again.");
+  }
+
+  if (!response.ok || !response.body) {
+    const detail = await response.text().catch(() => "");
+    console.error("[openai]", response.status, detail.slice(0, 300));
+    if (response.status === 401) throw new AiError("OpenAI rejected the API key. Check OPENAI_API_KEY.");
+    if (response.status === 404 || /model/i.test(detail)) throw new AiError(`OpenAI could not use the model "${config.model}". Check OPENAI_MODEL.`);
+    if (response.status === 429) throw new AiError("OpenAI says the account is out of quota or busy. Try again later.");
+    throw new AiError("The AI request failed. Please try again.");
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let text = "";
+  let promptTokens = 0;
+  let completionTokens = 0;
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+    for (const line of lines) {
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if (!data || data === "[DONE]") continue;
+      try {
+        const chunk = JSON.parse(data) as {
+          choices?: { delta?: { content?: string } }[];
+          usage?: { prompt_tokens?: number; completion_tokens?: number } | null;
+        };
+        const piece = chunk.choices?.[0]?.delta?.content;
+        if (piece) {
+          text += piece;
+          onToken(piece);
+        }
+        if (chunk.usage) {
+          promptTokens = chunk.usage.prompt_tokens ?? 0;
+          completionTokens = chunk.usage.completion_tokens ?? 0;
+        }
+      } catch {
+        // A partial or non-JSON line: ignore it.
+      }
+    }
+  }
+
+  if (!text.trim()) throw new AiError("The AI returned an empty answer. Please try again.");
+  return { text, promptTokens, completionTokens };
 }
