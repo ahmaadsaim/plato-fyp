@@ -9,6 +9,24 @@ export interface ToolContext {
   storeName: string;
 }
 
+/** What the panel draws under an answer, so the text itself can stay short. */
+export type AssistantCard =
+  | {
+      type: "orders";
+      symbol: string;
+      /** How many orders match, which can be more than are shown. */
+      total: number;
+      orders: { number: number; status: string; customer: string; total: number; placed: string; items: string }[];
+    }
+  | {
+      type: "sales";
+      symbol: string;
+      today: { revenue: number; orders: number };
+      week: { revenue: number; orders: number; average: number };
+      waiting: number;
+      days: { label: string; revenue: number }[];
+    };
+
 export interface AiTool {
   name: string;
   /** Tells the model when to use it. */
@@ -18,6 +36,8 @@ export interface AiTool {
   /** Shown to the owner while the tool runs, e.g. "Checking your orders". */
   step: string;
   run: (context: ToolContext, args: Record<string, unknown>) => Promise<unknown>;
+  /** Turns the tool's result into a card shown under the answer (optional). */
+  card?: (output: any) => AssistantCard | null; // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 
 export const NO_ARGS = { type: "object", properties: {}, additionalProperties: false };

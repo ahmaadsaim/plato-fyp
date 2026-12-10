@@ -1,6 +1,6 @@
 import { pool } from "@/lib/db";
 import { AiError, getAiConfig, streamChat, type Message } from "./openai";
-import { runTool, toolSpecs, type ToolContext } from "./tools";
+import { runTool, toolSpecs, type AssistantCard, type ToolContext } from "./tools";
 
 export type AssistantAction = "product" | "theme";
 
@@ -10,6 +10,7 @@ const MAX_OUTPUT_TOKENS = () => Number(process.env.AI_CHAT_MAX_OUTPUT_TOKENS) ||
 // Short on purpose: it is sent with every message.
 const SYSTEM_PROMPT = `You are the helper inside Plato, a website builder for restaurants. Answer in plain, friendly words, short unless a list is needed.
 You have tools that look up this store's real orders, sales, menu and settings. For any question about them, call the right tool first and answer ONLY from what it returns. Never invent numbers, names or orders. If a tool returns nothing, say so.
+When you look up orders or sales, a card with every detail (numbers, customers, statuses, amounts, times) is shown under your answer automatically. So write ONE or TWO short sentences that sum it up (how many, what needs attention first) and do NOT list the orders again. Use plain text, at most one **bold** phrase.
 Money: write the amount with the currency symbol the tool gives. Dates: say them simply ("today", "2 hours ago").
 You cannot change anything yet; you explain and point to the right place (Sales, Products, Theme & Design, Integrations).
 If the owner wants a new store design, tell them to describe it, for example: "make a theme like a classic burger chain", or to attach a picture with the + button.`;
@@ -38,7 +39,7 @@ export async function streamAnswer(
   context: ToolContext,
   history: { prompt: string; text: string }[],
   message: string,
-  hooks: { onToken: (piece: string) => void; onStep: (text: string) => void }
+  hooks: { onToken: (piece: string) => void; onStep: (text: string) => void; onCard: (card: AssistantCard) => void }
 ): Promise<string> {
   const { userId, storeName } = context;
   const config = getAiConfig();
@@ -80,8 +81,9 @@ export async function streamAnswer(
         tool_calls: answer.toolCalls.map((call) => ({ id: call.id, type: "function", function: { name: call.name, arguments: call.arguments } })),
       });
       for (const call of answer.toolCalls) {
-        const { result, step } = await runTool(context, call.name, call.arguments);
+        const { result, step, card } = await runTool(context, call.name, call.arguments);
         hooks.onStep(step);
+        if (card) hooks.onCard(card);
         messages.push({ role: "tool", tool_call_id: call.id, content: result });
       }
     }
