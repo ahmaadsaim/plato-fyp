@@ -52,7 +52,7 @@ export async function readMenuImage(config: AiConfig, image: string, note: strin
   let promptTokens = 0;
   let completionTokens = 0;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const answer = await askJson(config, messages, Number(process.env.AI_MENU_MAX_OUTPUT_TOKENS) || 4000);
+    const answer = await askJson(config, messages, Math.max(8000, Number(process.env.AI_MENU_MAX_OUTPUT_TOKENS) || 0));
     promptTokens += answer.promptTokens;
     completionTokens += answer.completionTokens;
     const checked = checkMenu(answer.text);
