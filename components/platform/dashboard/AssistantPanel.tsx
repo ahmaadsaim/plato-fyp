@@ -8,6 +8,8 @@ import type { ThemeSummary } from "@/lib/theme/types";
 import type { AssistantRequest } from "./HomeView";
 import { ThemeThumbnail } from "./ThemeThumbnail";
 import { Composer } from "./Composer";
+import { AssistantCardView, RichText } from "./AssistantCards";
+import type { AssistantCard } from "@/lib/ai/tools/types";
 import { shrinkImage } from "./shrinkImage";
 
 type Intent = "bulk" | "design" | "item" | "other";
@@ -50,6 +52,8 @@ interface Exchange {
   /** Stages shown while the answer is being made; the last one is the current one. */
   steps?: string[];
   theme?: MadeTheme;
+  /** Details the assistant looked up (orders, sales), shown under its answer. */
+  cards?: AssistantCard[];
   pending?: boolean;
   error?: boolean;
   /** Answered by the built-in keywords, not the AI. */
@@ -81,6 +85,7 @@ export function AssistantPanel({
   onReviewTheme,
   onThemeSaved,
   onTryTheme,
+  onOpenSales,
 }: {
   storeName: string;
   /** The store the assistant looks things up for (orders, sales, menu). */
@@ -96,6 +101,7 @@ export function AssistantPanel({
   onReviewTheme: (made: MadeTheme) => void;
   onThemeSaved: (theme: ThemeSummary) => void;
   onTryTheme: (themeId: string) => void;
+  onOpenSales: () => void;
 }) {
   const [history, setHistory] = useState<Exchange[]>(load);
   const [wide, setWide] = useState(false);
@@ -157,8 +163,9 @@ export function AssistantPanel({
         buffer = lines.pop() ?? "";
         for (const line of lines) {
           if (!line.trim()) continue;
-          const event = JSON.parse(line) as { t: string; text?: string; action?: "product" | "theme"; theme?: { names: string[]; description: string; report: CheckReport; summary: ThemeSummary } };
+          const event = JSON.parse(line) as { t: string; text?: string; card?: AssistantCard; action?: "product" | "theme"; theme?: { names: string[]; description: string; report: CheckReport; summary: ThemeSummary } };
           if (event.t === "step") patch(id, (e) => ({ ...e, steps: [...(e.steps ?? []), event.text ?? ""] }));
+          if (event.t === "card" && event.card) patch(id, (e) => ({ ...e, cards: [...(e.cards ?? []), event.card!] }));
           if (event.t === "token") patch(id, (e) => ({ ...e, text: e.text + (event.text ?? "") }));
           if (event.t === "error") {
             finished = true;
@@ -265,13 +272,15 @@ export function AssistantPanel({
                 )}
 
                 {exchange.text ? (
-                  <p className="whitespace-pre-wrap">
-                    {exchange.text}
+                  <div>
+                    <RichText text={exchange.text} />
                     {exchange.pending && <span className="ml-0.5 inline-block h-3.5 w-1.5 translate-y-0.5 animate-pulse bg-zinc-400" />}
-                  </p>
+                  </div>
                 ) : (
                   exchange.pending && steps.length === 0 && <p className="text-zinc-400">Thinking...</p>
                 )}
+
+                {exchange.cards?.map((card, index) => <AssistantCardView key={index} card={card} onOpenSales={onOpenSales} />)}
 
                 {exchange.theme && (
                   <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white">
