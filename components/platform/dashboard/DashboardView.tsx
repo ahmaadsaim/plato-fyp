@@ -19,6 +19,7 @@ import { RestaurantDetailsView } from "./RestaurantDetailsView";
 import { DeleteRestaurantModal } from "./DeleteRestaurantModal";
 import { ThemePicker } from "./ThemePicker";
 import { ThemeStudio } from "./ThemeStudio";
+import { SalesView } from "./SalesView";
 import { LogoFileButton } from "./LogoFileButton";
 import { PlatoWordmark } from "@/components/ui/PlatoWordmark";
 import type { ThemeSummary } from "@/lib/theme/types";
@@ -312,15 +313,12 @@ export function DashboardView({
               />
             ))}
 
-          {activeTab === "sales" && (
-            <div className="space-y-5 max-w-5xl">
-              <h2 className="text-2xl font-extrabold tracking-tight text-zinc-900">Sales</h2>
-              <div className="rounded-2xl border border-dashed border-zinc-300 bg-white py-20 px-6 text-center">
-                <p className="text-sm font-semibold text-zinc-800">No sales yet</p>
-                <p className="mt-1 text-xs text-zinc-500">Sales will appear here once customers can place orders.</p>
-              </div>
-            </div>
-          )}
+          {activeTab === "sales" &&
+            (selectedTenant ? (
+              <SalesView key={selectedTenant.slug} slug={selectedTenant.slug} storeName={selectedTenant.name} />
+            ) : (
+              <p className="text-sm text-zinc-500">Create a store to see its sales here.</p>
+            ))}
 
           {/* TAB 3: GENERAL SETTINGS */}
           {activeTab === "general-settings" && (

@@ -356,9 +356,12 @@ export function makeCheckout(kit: Kit) {
                 <T field="successText">{settings.successText ?? "Thank you. We are preparing your food and it will be with you shortly."}</T>
               </p>
               <dl className="mt-6 space-y-1 text-sm">
+                {checkout.orderNumber !== null && (
+                  <div className="flex justify-between"><dt className="opacity-60">Order number</dt><dd className="font-semibold">#{checkout.orderNumber}</dd></div>
+                )}
                 <div className="flex justify-between"><dt className="opacity-60">Deliver to</dt><dd className="font-semibold">{formData.address}, {formData.city}</dd></div>
                 <div className="flex justify-between"><dt className="opacity-60">Payment</dt><dd className="font-semibold uppercase">{paymentMethod}</dd></div>
-                <div className="flex justify-between"><dt className="opacity-60">Total</dt><dd className="font-semibold">{formatPrice(checkout.cartTotal)}</dd></div>
+                <div className="flex justify-between"><dt className="opacity-60">Total</dt><dd className="font-semibold">{formatPrice(checkout.placedTotal)}</dd></div>
               </dl>
               <a href={checkout.homeHref} className={`mt-7 inline-flex w-full items-center justify-center px-6 py-3 ${kit.button.className}`} style={kit.button.style}>Back to the menu</a>
             </div>
@@ -437,6 +440,7 @@ export function makeCheckout(kit: Kit) {
                   <p className="flex justify-between opacity-80"><span>Delivery</span><span>{checkout.deliveryFee === 0 ? "Free" : formatPrice(checkout.deliveryFee)}</span></p>
                   <p className="flex justify-between text-lg font-bold"><span>Total</span><span style={kit.price}>{formatPrice(checkout.cartTotal)}</span></p>
                 </div>
+                {checkout.error && <p role="alert" className="mt-4 rounded-lg px-3 py-2 text-sm font-medium" style={{ background: "#FEE2E2", color: "#991B1B" }}>{checkout.error}</p>}
                 <button type="submit" data-texture-disabled disabled={isSubmitting} className={`mt-5 w-full cursor-pointer px-6 py-3.5 disabled:opacity-50 ${kit.button.className}`} style={kit.button.style}>
                   {isSubmitting ? "Placing order..." : <><T field="placeButton">{settings.placeButton ?? "Place order"}</T> · {formatPrice(checkout.cartTotal)}</>}
                 </button>
