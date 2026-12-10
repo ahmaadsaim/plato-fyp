@@ -442,6 +442,7 @@ export function DashboardView({
           <AssistantPanel
             storeName={selectedTenant?.name ?? ""}
             request={assistantRequest}
+            onRequestHandled={() => setAssistantRequest(null)}
             onClose={() => setAssistantOpen(false)}
             onAddProduct={() => openEditor("new")}
             onChooseTheme={() => navigate("restaurant-theme")}
