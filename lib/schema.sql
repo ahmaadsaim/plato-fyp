@@ -199,6 +199,7 @@ CREATE TABLE IF NOT EXISTS ai_theme_runs (
   succeeded BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+ALTER TABLE ai_theme_runs ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'theme';
 CREATE INDEX IF NOT EXISTS ai_theme_runs_user_idx ON ai_theme_runs (user_id, created_at DESC);
 
 -- ============================================================================
