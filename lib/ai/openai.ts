@@ -67,7 +67,7 @@ export async function askJson(config: AiConfig, messages: Message[], maxOutputTo
   if (!text.trim()) {
     throw new AiError(
       body.choices?.[0]?.finish_reason === "length"
-        ? "The model ran out of its token allowance before answering. Raise AI_THEME_MAX_OUTPUT_TOKENS."
+        ? "The model ran out of its token allowance before answering. Raise AI_THEME_MAX_OUTPUT_TOKENS (themes) or AI_MENU_MAX_OUTPUT_TOKENS (menu cards)."
         : "The AI returned an empty answer. Please try again."
     );
   }
