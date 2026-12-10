@@ -86,6 +86,7 @@ export function AssistantPanel({
   onThemeSaved,
   onTryTheme,
   onOpenSales,
+  onOpenProducts,
 }: {
   storeName: string;
   /** The store the assistant looks things up for (orders, sales, menu). */
@@ -102,6 +103,7 @@ export function AssistantPanel({
   onThemeSaved: (theme: ThemeSummary) => void;
   onTryTheme: (themeId: string) => void;
   onOpenSales: () => void;
+  onOpenProducts: () => void;
 }) {
   const [history, setHistory] = useState<Exchange[]>(load);
   const [wide, setWide] = useState(false);
@@ -134,8 +136,19 @@ export function AssistantPanel({
     };
 
     try {
-      const message = asked.menuCard ? `${prompt} (a photo of my menu card is attached; you cannot read it yet)` : prompt;
+      const message = prompt;
       let image: string | undefined;
+      let menuImage: string | undefined;
+      if (asked.menuCard) {
+        if (asked.menuCard.type === "application/pdf") {
+          return patch(id, (e) => ({ ...e, pending: false, error: true, text: "I can read a photo of the menu card (PNG, JPG or WebP) but not a PDF yet. Take a photo or a screenshot and attach that." }), true);
+        }
+        try {
+          menuImage = await shrinkImage(asked.menuCard, 1800);
+        } catch {
+          return patch(id, (e) => ({ ...e, pending: false, error: true, text: "That file could not be read as a picture. Try a PNG or JPG." }), true);
+        }
+      }
       if (asked.reference) {
         try {
           image = await shrinkImage(asked.reference);
@@ -146,7 +159,7 @@ export function AssistantPanel({
       const response = await fetch("/api/assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ storeName, storeSlug, history: past, message, image }),
+        body: JSON.stringify({ storeName, storeSlug, history: past, message, image, menuImage }),
       });
       // 503: no AI is set up on the server.
       if (response.status === 503 || !response.body) return fallback();
@@ -280,7 +293,7 @@ export function AssistantPanel({
                   exchange.pending && steps.length === 0 && <p className="text-zinc-400">Thinking...</p>
                 )}
 
-                {exchange.cards?.map((card, index) => <AssistantCardView key={index} card={card} onOpenSales={onOpenSales} />)}
+                {exchange.cards?.map((card, index) => <AssistantCardView key={index} card={card} onOpenSales={onOpenSales} storeSlug={storeSlug} onOpenProducts={onOpenProducts} />)}
 
                 {exchange.theme && (
                   <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white">
