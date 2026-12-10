@@ -1,9 +1,10 @@
 import { pool } from "@/lib/db";
 import { ORDER_CHANNEL } from "./events";
+import { EMAILED_STATUSES, emailOrder } from "./emails";
 
 /** Lets any open Sales panel for this store know its orders changed. */
-async function announce(tenantId: string) {
-  await pool.query("SELECT pg_notify($1, $2)", [ORDER_CHANNEL, tenantId]).catch(() => {});
+async function announce(tenantId: string, orderId: string) {
+  await pool.query("SELECT pg_notify($1, $2)", [ORDER_CHANNEL, `${tenantId}:${orderId}`]).catch(() => {});
 }
 
 export class OrderError extends Error {}
@@ -25,13 +26,15 @@ const money = (n: number) => Math.round(n * 100) / 100;
  * Saves an order placed on a storefront. Prices come from the database, never from the browser,
  * so a changed cart cannot make a dish cheaper.
  */
-export async function placeOrder(tenantId: string, input: OrderInput): Promise<{ orderNumber: number }> {
+export async function placeOrder(tenantId: string, input: OrderInput): Promise<{ orderNumber: number; token: string }> {
   const name = text(input.customer?.name, 80);
   const phone = text(input.customer?.phone, 30);
   const address = text(input.customer?.address, 200);
   if (name.length < 2) throw new OrderError("Please enter your name.");
   if (phone.replace(/\D/g, "").length < 7) throw new OrderError("Please enter a phone number we can reach you on.");
   if (address.length < 3) throw new OrderError("Please enter your delivery address.");
+  const email = text(input.customer?.email, 120).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new OrderError("Please enter a valid email. We send your receipt and tracking link there.");
   if (!["cod", "card", "whatsapp"].includes(input.paymentMethod)) throw new OrderError("Choose how you will pay.");
 
   const wanted = new Map<string, { quantity: number; instructions?: string }>();
@@ -69,12 +72,12 @@ export async function placeOrder(tenantId: string, input: OrderInput): Promise<{
     });
     const subtotal = money(lines.reduce((sum, l) => sum + l.total, 0));
 
-    const order = await client.query<{ id: string; order_number: string }>(
+    const order = await client.query<{ id: string; order_number: string; track_token: string }>(
       `INSERT INTO orders (tenant_id, customer_name, customer_phone, customer_email, delivery_address, delivery_city, instructions,
                            fulfilment_type, payment_method, currency_code, subtotal, delivery_fee, total)
        VALUES ($1, $2, $3, $4, $5, $6, $7, 'delivery', $8, $9, $10, $11, $12)
-       RETURNING id, order_number`,
-      [tenantId, name, phone, text(input.customer.email, 120) || null, address, text(input.customer.city, 80) || null,
+       RETURNING id, order_number, track_token`,
+      [tenantId, name, phone, email, address, text(input.customer.city, 80) || null,
        text(input.customer.instructions, 300) || null, input.paymentMethod, currency, subtotal, deliveryFee, money(subtotal + deliveryFee)]
     );
     for (const line of lines) {
@@ -85,8 +88,9 @@ export async function placeOrder(tenantId: string, input: OrderInput): Promise<{
       );
     }
     await client.query("COMMIT");
-    void announce(tenantId);
-    return { orderNumber: Number(order.rows[0].order_number) };
+    void announce(tenantId, order.rows[0].id);
+    void emailOrder(order.rows[0].id, "received");
+    return { orderNumber: Number(order.rows[0].order_number), token: order.rows[0].track_token };
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});
     if (error instanceof OrderError) throw error;
@@ -196,6 +200,7 @@ export async function getSales(tenantId: string): Promise<SalesData> {
 
 export async function setOrderStatus(tenantId: string, orderId: string, status: OrderStatus) {
   if (!ORDER_STATUSES.includes(status)) throw new OrderError("Unknown status.");
+  const before = await pool.query<{ status: OrderStatus }>("SELECT status FROM orders WHERE id = $1 AND tenant_id = $2", [orderId, tenantId]);
   const done = await pool.query(
     `UPDATE orders SET status = $3,
             payment_status = CASE WHEN $3 = 'completed' AND payment_method = 'cod' AND payment_status = 'unpaid' THEN 'paid' ELSE payment_status END
@@ -203,5 +208,6 @@ export async function setOrderStatus(tenantId: string, orderId: string, status: 
     [orderId, tenantId, status]
   );
   if (!done.rowCount) throw new OrderError("Order not found.");
-  void announce(tenantId);
+  void announce(tenantId, orderId);
+  if (before.rows[0]?.status !== status && EMAILED_STATUSES.includes(status)) void emailOrder(orderId, status);
 }

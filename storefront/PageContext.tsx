@@ -1,11 +1,14 @@
 "use client";
 
 import React, { createContext, useContext, useSyncExternalStore } from "react";
+import type { TrackedOrder } from "@/lib/orders/track";
 
 /** Which page of the website is being drawn, and the dish it is about when it is a product page. */
 export interface PageInfo {
   page: string;
   productId?: string;
+  /** The order shown on the tracking page. */
+  track?: TrackedOrder;
 }
 
 const PageContext = createContext<PageInfo>({ page: "home" });
