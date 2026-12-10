@@ -1,8 +1,10 @@
 "use client";
 
+import { imageUrl } from "@/lib/media/url";
 import React, { useState } from "react";
 import Link from "next/link";
 import type { SectionComponentProps } from "@/lib/theme/types";
+import { EditableText } from "@/storefront/EditableText";
 import { Container } from "@/components/ui/Container";
 
 interface FooterSettings {
@@ -11,6 +13,10 @@ interface FooterSettings {
   newsletterSubtitle?: string;
   showHours?: boolean;
   showSocial?: boolean;
+  caption?: string;
+  hoursTitle?: string;
+  navTitle?: string;
+  subscribeText?: string;
 }
 
 export function FooterSection({
@@ -22,6 +28,10 @@ export function FooterSection({
     newsletterTitle = "Get Secret Menu Drops & 15% Off",
     newsletterSubtitle = "Subscribe for exclusive tastings, seasonal specials, and secret menu drops.",
     showHours = true,
+    caption = "Artisan Kitchen & Storefront",
+    hoursTitle = "Opening Hours",
+    navTitle = "Navigation",
+    subscribeText = "Subscribe",
   } = settings || {};
 
   const [subscribed, setSubscribed] = useState(false);
@@ -54,7 +64,7 @@ export function FooterSection({
                 restaurant.logo.startsWith("http") ||
                 restaurant.logo.startsWith("/")) ? (
                 <img
-                  src={restaurant.logo}
+                  src={imageUrl(restaurant.logo, 200)}
                   alt={restaurant.name}
                   className="w-12 h-12 rounded-xl object-contain p-1 border shadow-xs"
                   style={{
@@ -85,7 +95,7 @@ export function FooterSection({
                   className="text-xs font-semibold"
                   style={{ color: "var(--theme-color-primary, #84CC16)" }}
                 >
-                  Artisan Kitchen & Storefront
+                  <EditableText field="caption">{caption}</EditableText>
                 </span>
               </div>
             </div>
@@ -120,7 +130,7 @@ export function FooterSection({
                 className="text-sm font-bold uppercase tracking-wider"
                 style={{ color: "var(--theme-color-text, #111111)" }}
               >
-                Opening Hours
+                <EditableText field="hoursTitle">{hoursTitle}</EditableText>
               </h4>
               <div
                 className="flex flex-col gap-2 text-xs"
@@ -154,7 +164,7 @@ export function FooterSection({
               className="text-sm font-bold uppercase tracking-wider"
               style={{ color: "var(--theme-color-text, #111111)" }}
             >
-              Navigation
+              <EditableText field="navTitle">{navTitle}</EditableText>
             </h4>
             <ul
               className="flex flex-col gap-2 text-xs font-medium"
@@ -189,13 +199,13 @@ export function FooterSection({
               className="text-sm font-bold uppercase tracking-wider"
               style={{ color: "var(--theme-color-text, #111111)" }}
             >
-              {newsletterTitle}
+              <EditableText field="newsletterTitle">{newsletterTitle}</EditableText>
             </h4>
             <p
               className="text-xs leading-relaxed"
               style={{ color: "var(--theme-color-muted-text, #666666)" }}
             >
-              {newsletterSubtitle}
+              <EditableText field="newsletterSubtitle">{newsletterSubtitle}</EditableText>
             </p>
 
             {subscribed ? (
@@ -225,7 +235,7 @@ export function FooterSection({
                     color: "var(--theme-color-button-text, #FFFFFF)",
                   }}
                 >
-                  Subscribe
+                  <EditableText field="subscribeText">{subscribeText}</EditableText>
                 </button>
               </form>
             )}
@@ -237,7 +247,7 @@ export function FooterSection({
           className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-medium"
           style={{ color: "var(--theme-color-muted-text, #666666)" }}
         >
-          <p>{copyright}</p>
+          <p><EditableText field="copyright">{copyright}</EditableText></p>
           <p className="flex items-center gap-1">
             <span>Powered by</span>
             <span

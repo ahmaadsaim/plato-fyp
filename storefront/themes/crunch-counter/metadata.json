@@ -1,0 +1,7 @@
+{
+  "id": "crunch-counter",
+  "name": "Crunch Counter",
+  "description": "A quick-service chain look: bold colour blocks, stripes, a category strip and big order buttons.",
+  "tokens": "tokens.json",
+  "layout": "layout.json"
+}

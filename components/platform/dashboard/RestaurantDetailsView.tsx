@@ -18,6 +18,9 @@ import {
   saveTenantCustomizationAction,
   getTenantCustomizationAction,
 } from "@/app/actions/tenant";
+import { imageUrl } from "@/lib/media/url";
+import { ImagePicker } from "./ImageLibrary";
+import { LogoFileButton } from "./LogoFileButton";
 
 interface RestaurantDetailsViewProps {
   tenant: Tenant;
@@ -35,6 +38,10 @@ export function RestaurantDetailsView({
   onRequestDelete,
 }: RestaurantDetailsViewProps) {
   const [name, setName] = useState(tenant.name);
+  // Undefined until changed, so saving other details leaves the logo alone.
+  const [logoChange, setLogoChange] = useState<{ logo: string; logoId?: string } | undefined>(undefined);
+  const [savedLogo, setSavedLogo] = useState<{ logo: string; logoId?: string }>({ logo: "" });
+  const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [cuisine, setCuisine] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
@@ -53,6 +60,7 @@ export function RestaurantDetailsView({
     getTenantCustomizationAction(tenant.slug).then((res) => {
       if (res.success && res.data) {
         if (res.data.name) setName(res.data.name);
+        setSavedLogo({ logo: res.data.logo ?? "", logoId: res.data.logoId });
         if (res.data.cuisine) setCuisine(res.data.cuisine);
         if (res.data.phone) setPhone(res.data.phone);
         if (res.data.address) setAddress(res.data.address);
@@ -74,6 +82,7 @@ export function RestaurantDetailsView({
     startTransition(async () => {
       const result = await saveTenantCustomizationAction(tenant.slug, {
         name,
+        ...logoChange,
         cuisine,
         phone,
         address,
@@ -86,11 +95,16 @@ export function RestaurantDetailsView({
         return;
       }
       if (onUpdateTenantName) onUpdateTenantName(name);
+      if (logoChange) {
+        setSavedLogo(logoChange);
+        setLogoChange(undefined);
+      }
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 3000);
     });
   };
 
+  const logo = logoChange ?? savedLogo;
   const storeUrl = `${platformProtocol}://${tenant.slug}.${platformDomain}`;
 
   return (
@@ -155,6 +169,18 @@ export function RestaurantDetailsView({
         </div>
       )}
 
+      {isPickerOpen && (
+        <ImagePicker
+          slug={tenant.slug}
+          selectedId={logo.logoId}
+          onSelect={(image) => {
+            setLogoChange({ logo: image.url, logoId: image.id });
+            setIsPickerOpen(false);
+          }}
+          onClose={() => setIsPickerOpen(false)}
+        />
+      )}
+
       <form onSubmit={handleSave} className="space-y-5">
         {/* Core Identity */}
         <div className="rounded-2xl border border-zinc-200 bg-white p-5 sm:p-6 shadow-xs space-y-4">
@@ -165,6 +191,45 @@ export function RestaurantDetailsView({
             <div>
               <h3 className="text-sm font-bold text-zinc-900">Store Profile</h3>
               <p className="text-xs text-zinc-500">Public restaurant branding and domain</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {logo.logo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={imageUrl(logo.logo, 128)}
+                alt="Store logo"
+                className="w-16 h-16 rounded-xl object-contain border border-zinc-200 bg-white"
+              />
+            ) : (
+              <div className="w-16 h-16 rounded-xl bg-zinc-100 border border-zinc-200 flex items-center justify-center text-zinc-400">
+                <Store className="w-5 h-5" />
+              </div>
+            )}
+            <div className="space-y-1">
+              <span className="block text-xs font-medium text-zinc-700">Logo</span>
+              <div className="flex flex-wrap items-center gap-3">
+                <LogoFileButton label="Upload logo" disabled={!loaded} onPick={(logo) => setLogoChange({ logo })} />
+                <button
+                  type="button"
+                  disabled={!loaded}
+                  onClick={() => setIsPickerOpen(true)}
+                  className="px-3 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs font-semibold text-zinc-800 hover:bg-zinc-50 cursor-pointer disabled:opacity-50"
+                >
+                  Choose from library
+                </button>
+                {logo.logo && (
+                  <button
+                    type="button"
+                    onClick={() => setLogoChange({ logo: "" })}
+                    className="text-xs font-semibold text-red-600 hover:underline cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+              {logoChange && <span className="block text-[11px] text-zinc-500">Press Save Details to apply.</span>}
             </div>
           </div>
 

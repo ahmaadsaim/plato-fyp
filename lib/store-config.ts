@@ -2,6 +2,7 @@ import type { StoreConfig } from "@/storefront/types/store";
 import { sampleStores } from "@/storefront/config/sampleStores";
 import defaultStoreJson from "@/storefront/config/default-store.json";
 import { query } from "@/lib/db";
+import { cleanContent, type StoreContent } from "@/lib/theme/editable";
 import { getStoreProfile, saveStoreDetails } from "@/lib/store/repository";
 import {
   getTenantBySlug,
@@ -17,6 +18,7 @@ export interface TenantCustomization {
   name?: string;
   slug?: string;
   logo?: string;
+  logoId?: string;
   currency?: string;
   cuisine?: string;
   phone?: string;
@@ -37,6 +39,8 @@ export interface TenantCustomization {
   themeSource?: string;
   tokensOverride?: Record<string, unknown>;
   layoutOverride?: Record<string, unknown>;
+  /** Reworded and restyled website texts; replaces all earlier ones when saved. */
+  content?: StoreContent;
   deliveryFee?: number;
   updatedAt?: string;
 }
@@ -92,6 +96,47 @@ function buildLayoutOverride(data: Partial<TenantCustomization>): Record<string,
   return layout;
 }
 
+/** The settings the theme editor changes. */
+export interface ThemeDraft {
+  themeId: string;
+  content: StoreContent;
+  primaryColor: string;
+  secondaryColor: string;
+  buttonColor: string;
+  buttonTextColor: string;
+  cardColor: string;
+  backgroundColor: string;
+  textColor: string;
+  fontStyle: string;
+}
+
+/** The saved settings as they would read after saving `draft`, without writing anything. */
+export function applyThemeDraft(saved: TenantCustomization | null, draft: ThemeDraft): TenantCustomization {
+  const patch = buildTokensOverride(draft);
+  const tokens = normalizeJsonObject(saved?.tokensOverride);
+  const typography = {
+    ...(draft.fontStyle === "sans" ? {} : normalizeJsonObject(tokens.typography)),
+    ...normalizeJsonObject(patch.typography),
+  };
+
+  const content = cleanContent(draft.content);
+  const layout = { ...normalizeJsonObject(saved?.layoutOverride) };
+  delete layout.hero;
+
+  return {
+    ...saved,
+    ...draft,
+    theme: draft.themeId,
+    headline: content.hero?.title as string | undefined,
+    tokensOverride: {
+      ...tokens,
+      colors: { ...normalizeJsonObject(tokens.colors), ...normalizeJsonObject(patch.colors) },
+      typography,
+    },
+    layoutOverride: { ...layout, home: content },
+  };
+}
+
 export async function getTenantCustomization(slug: string): Promise<TenantCustomization | null> {
   try {
     const tenant = await getTenantBySlug(slug);
@@ -135,6 +180,7 @@ export async function getTenantCustomization(slug: string): Promise<TenantCustom
               : "sans",
       headline,
       logo: profile?.logo,
+      logoId: profile?.logoId,
       currency: profile?.currency,
       phone: profile?.phone,
       address: profile?.address,
@@ -165,13 +211,24 @@ export async function saveTenantCustomization(
   const selectedThemeId = data.themeId || data.theme || tenant.theme_id || "modern";
   const selectedThemeSource = normalizeThemeSource(data.themeSource || "LOCAL");
 
-  const { name, logo, cuisine, phone, address, hours, currency, deliveryFee } = data;
-  await saveStoreDetails(tenant.id, { name, logo, cuisine, phone, address, hours, currency, deliveryFee });
+  const { name, logo, logoId, cuisine, phone, address, hours, currency, deliveryFee } = data;
+  const previousCuisine = cuisine ? (await getStoreProfile(tenant.id))?.cuisine : undefined;
+  await saveStoreDetails(tenant.id, { name, logo, logoId, cuisine, phone, address, hours, currency, deliveryFee });
 
   await updateTenantTheme(slug, selectedThemeId, tenant.user_id, selectedThemeSource);
 
   const tokensOverride = buildTokensOverride(data);
   const layoutOverride = buildLayoutOverride(data);
+
+  // The cuisine doubles as the hero description, but never over words the owner wrote there.
+  if (data.cuisine) {
+    const saved = await getTenantThemeOverride(tenant.id);
+    const home = normalizeJsonObject(normalizeJsonObject(saved?.layout_override).home);
+    const subtitle = normalizeJsonObject(home.hero).subtitle;
+    if (subtitle && subtitle !== previousCuisine) {
+      delete normalizeJsonObject(normalizeJsonObject(layoutOverride.home).hero).subtitle;
+    }
+  }
 
   // "sans" means the theme's own font, so drop any font saved earlier (the upsert only merges).
   if (data.fontStyle === "sans") {
@@ -182,6 +239,14 @@ export async function saveTenantCustomization(
     tokensOverride,
     layoutOverride,
   });
+
+  // The theme editor sends every text change it has, so removed ones really go.
+  if (data.content) {
+    await query(
+      "UPDATE theme_overrides SET layout_override = (layout_override - 'hero') || jsonb_build_object('home', $2::jsonb) WHERE tenant_id = $1",
+      [tenant.id, JSON.stringify(cleanContent(data.content))]
+    );
+  }
 
   return {
     ...data,

@@ -1,5 +1,5 @@
 import React from "react";
-import Image from "next/image";
+import Image from "@/components/ui/MediaImage";
 import type { CategoryData } from "@/lib/theme/types";
 
 export interface CategoryCardProps {

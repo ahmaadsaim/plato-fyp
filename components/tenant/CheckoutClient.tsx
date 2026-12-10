@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
+import Image from "@/components/ui/MediaImage";
 import Link from "next/link";
 import { ArrowLeft, User, CreditCard, Wallet, CheckCircle2, MessageSquare } from "lucide-react";
 import type { StoreConfig, OrderCustomerInfo } from "@/storefront/types/store";
