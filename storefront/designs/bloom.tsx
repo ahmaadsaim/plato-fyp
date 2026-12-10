@@ -9,6 +9,7 @@ import {
   addressLine, bodyFont, c, CartButton, headingFont, Logo, navLinks, Photo, useDish,
   type NavbarSettings,
 } from "./shared";
+import { useHomePrefix } from "@/storefront/PageContext";
 
 type Props = SectionComponentProps<Record<string, string>>;
 
@@ -17,6 +18,7 @@ const wrap = "mx-auto w-full max-w-6xl px-4 sm:px-8";
 
 function Navbar({ settings, restaurant }: SectionComponentProps<NavbarSettings>) {
   const s = settings ?? {};
+  const home = useHomePrefix();
   return (
     <>
       {s.showAnnouncement !== false && (
@@ -27,12 +29,12 @@ function Navbar({ settings, restaurant }: SectionComponentProps<NavbarSettings>)
       <header className="sticky top-0 z-40 w-full pt-3" style={{ color: c.text, fontFamily: bodyFont }}>
         <div className={wrap}>
           <div className="flex items-center gap-4 rounded-full border px-3 py-2 shadow-lg backdrop-blur-xl" style={{ background: c.card, borderColor: c.border }}>
-            <a href="#" className="flex items-center gap-2.5 pl-1">
+            <a href={home || "#"} className="flex items-center gap-2.5 pl-1">
               <Logo restaurant={restaurant} className="h-10 w-10 rounded-full" style={{ background: c.surface, color: c.primary }} />
               <span className="text-xl" style={soft}>{restaurant.name}</span>
             </a>
             <nav className="mx-auto hidden md:flex items-center gap-1 rounded-full p-1 text-sm font-medium" style={{ background: c.surface }}>
-              {navLinks(s).map((link) => (
+              {navLinks(s, home).map((link) => (
                 <a key={link.field} href={link.href} className="rounded-full px-4 py-1.5 hover:bg-white/70"><T field={link.field}>{link.label}</T></a>
               ))}
             </nav>

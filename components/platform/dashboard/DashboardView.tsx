@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useSyncExternalStore, useTransition } from "react";
+import React, { useEffect, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import { Store } from "lucide-react";
 import type { User } from "@/lib/auth";
 import type { Tenant } from "@/lib/tenant";
@@ -11,13 +11,14 @@ import { ImageLibrary } from "./ImageLibrary";
 import { NewRestaurantOnboarding } from "./NewRestaurantOnboarding";
 import { Sidebar } from "./Sidebar";
 import { HomeView, type AssistantRequest } from "./HomeView";
-import { AssistantDemoView } from "./AssistantDemoView";
+import { AssistantPanel } from "./AssistantPanel";
 import { GeneralSettingsView } from "./GeneralSettingsView";
 import { RestaurantMenuCustomizationView } from "./RestaurantMenuCustomizationView";
 import { RestaurantThemeCustomizationView } from "./RestaurantThemeCustomizationView";
 import { RestaurantDetailsView } from "./RestaurantDetailsView";
 import { DeleteRestaurantModal } from "./DeleteRestaurantModal";
 import { ThemePicker } from "./ThemePicker";
+import { ThemeStudio } from "./ThemeStudio";
 import { LogoFileButton } from "./LogoFileButton";
 import { PlatoWordmark } from "@/components/ui/PlatoWordmark";
 import type { ThemeSummary } from "@/lib/theme/types";
@@ -62,7 +63,7 @@ export function DashboardView({
   user,
   initialTenants,
   initialStoreSlug,
-  themes,
+  themes: initialThemes,
   platformDomain,
   platformProtocol,
 }: DashboardViewProps) {
@@ -93,7 +94,16 @@ export function DashboardView({
   // A first-time owner gets the setup wizard as their home screen
   const [isOnboarding, setOnboarding] = useState(initialTenants.length === 0);
 
-  const [assistantRequest, setAssistantRequest] = useState<AssistantRequest | null>(null);
+  // The owner's theme list grows when they make a theme.
+  const [madeThemes, setMadeThemes] = useState<ThemeSummary[]>([]);
+  const themes = useMemo(
+    () => [...initialThemes.filter((t) => !madeThemes.some((m) => m.id === t.id)), ...madeThemes],
+    [initialThemes, madeThemes]
+  );
+  const [studio, setStudio] = useState<{ file?: File } | null>(null);
+  const [themeToTry, setThemeToTry] = useState<string | null>(null);
+  const [assistantRequest, setAssistantRequest] = useState<(AssistantRequest & { nonce: number }) | null>(null);
+  const [assistantOpen, setAssistantOpen] = useState(false);
 
   // Inline Quick Create Modal
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -284,11 +294,12 @@ export function DashboardView({
                 storeName={selectedTenant.name}
                 storeUrl={activeUrl}
                 onAsk={(request) => {
-                  setAssistantRequest(request);
-                  navigate("assistant");
+                  setAssistantRequest({ ...request, nonce: Date.now() });
+                  setAssistantOpen(true);
                 }}
                 onAddProduct={() => openEditor("new")}
                 onChooseTheme={() => navigate("restaurant-theme")}
+                onCreateTheme={(file) => setStudio({ file })}
               />
             ) : (
               <NewRestaurantOnboarding
@@ -300,16 +311,6 @@ export function DashboardView({
                 existingTenantsCount={tenants.length}
               />
             ))}
-
-          {activeTab === "assistant" && assistantRequest && (
-            <AssistantDemoView
-              request={assistantRequest}
-              themes={themes}
-              onBack={() => navigate("home")}
-              onAddProduct={() => openEditor("new")}
-              onChooseTheme={() => navigate("restaurant-theme")}
-            />
-          )}
 
           {activeTab === "sales" && (
             <div className="space-y-5 max-w-5xl">
@@ -370,7 +371,11 @@ export function DashboardView({
                   key={selectedTenant.id}
                   themes={themes}
                   tenant={selectedTenant}
-                  onBack={() => navigate(returnTab)}
+                  tryThemeId={themeToTry}
+                  onBack={() => {
+                    setThemeToTry(null);
+                    navigate(returnTab);
+                  }}
                   platformDomain={platformDomain}
                   platformProtocol={platformProtocol}
                 />
@@ -432,9 +437,34 @@ export function DashboardView({
             </>
           )}
         </main>
+
+        {assistantOpen && !isThemeEditor && (
+          <AssistantPanel
+            request={assistantRequest}
+            onClose={() => setAssistantOpen(false)}
+            onAddProduct={() => openEditor("new")}
+            onChooseTheme={() => navigate("restaurant-theme")}
+            onCreateTheme={() => setStudio({})}
+          />
+        )}
       </div>
 
       {/* Quick Create Restaurant Modal */}
+      {studio && selectedTenant && (
+        <ThemeStudio
+          slug={selectedTenant.slug}
+          userName={user.name}
+          initialFile={studio.file}
+          onClose={() => setStudio(null)}
+          onSaved={(theme) => setMadeThemes((current) => [...current.filter((t) => t.id !== theme.id), theme])}
+          onApply={(themeId) => {
+            setStudio(null);
+            setThemeToTry(themeId);
+            navigate("restaurant-theme");
+          }}
+        />
+      )}
+
       {showCreateModal && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 space-y-4 shadow-2xl">

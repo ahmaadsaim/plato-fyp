@@ -10,6 +10,8 @@ import { getStoreMenu, getStoreProfile, saveStoreMenu, StoreValidationError } fr
 import type { StoreMenu } from "@/lib/store/types";
 import { demoCategories, demoProducts } from "@/storefront/demo/demoData";
 import { deleteImageFiles, listImageFiles } from "@/lib/media/repository";
+import { canUseTheme } from "@/lib/theme/repository";
+import { rememberTheme } from "@/lib/theme/custom";
 
 export interface TenantActionState {
   error?: string;
@@ -33,6 +35,10 @@ export async function createTenantAction(
 
   if (!name) {
     return { error: "Restaurant name is required." };
+  }
+
+  if (rawThemeId !== "modern" && !(await canUseTheme(rawThemeId, user.id))) {
+    return { error: "That theme is not available to you." };
   }
 
   try {
@@ -75,9 +81,15 @@ export async function updateTenantThemeAction(
       return { success: false, error: "Tenant not found or not owned by this user." };
     }
 
+    if (!(await canUseTheme(themeId, user.id, tenant.theme_id))) {
+      return { success: false, error: "That theme is not available to you." };
+    }
+
     await updateTenantTheme(slug, themeId, user.id, normalizeThemeSource("LOCAL"));
     await saveTenantCustomization(slug, { themeId, theme: themeId, themeSource: "LOCAL" });
 
+    // A theme taken from "Explore themes" now stays on the owner's own list.
+    await rememberTheme(user.id, themeId);
     revalidatePath("/dashboard");
     revalidatePath("/");
     revalidatePath("/", "layout");
@@ -125,10 +137,8 @@ export async function saveTenantCustomizationAction(
 
     const selectedTheme = data.themeId || data.theme || tenant.theme_id || "modern";
     if (selectedTheme) {
-      const { isValidTheme } = await import("@/lib/theme/repository");
-      const valid = await isValidTheme(selectedTheme);
-      if (!valid) {
-        return { success: false, error: `Invalid theme ID "${selectedTheme}". Theme does not exist.` };
+      if (!(await canUseTheme(selectedTheme, user.id, tenant.theme_id))) {
+        return { success: false, error: "That theme is not available to you." };
       }
     }
 
@@ -138,6 +148,8 @@ export async function saveTenantCustomizationAction(
       theme: selectedTheme,
       themeSource: normalizeThemeSource(data.themeSource || "LOCAL"),
     });
+    // A theme taken from "Explore themes" now stays on the owner's own list.
+    await rememberTheme(user.id, selectedTheme);
     revalidatePath("/dashboard");
     revalidatePath("/");
     revalidatePath("/", "layout");
@@ -215,6 +227,10 @@ export async function previewStorefrontAction(slug: string, draft: ThemeDraft) {
     const user = await requireUser();
     const tenant = await getTenantBySlugForUser(slug, user.id);
     if (!tenant) return { success: false as const, error: "Tenant not found or not owned by this user." };
+
+    if (!(await canUseTheme(draft.themeId, user.id, tenant.theme_id, true))) {
+      return { success: false as const, error: "That theme is not available to you." };
+    }
 
     const data = await getStorefrontData(tenant.id, tenant.slug, tenant.name, draft.themeId, draft);
     return { success: true as const, data };

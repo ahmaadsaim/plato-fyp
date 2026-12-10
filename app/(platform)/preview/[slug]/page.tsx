@@ -7,12 +7,21 @@ import { StorefrontPreview } from "@/components/platform/preview/StorefrontPrevi
 export const dynamic = "force-dynamic";
 
 /** The owner's real website, framed by the theme editor so unsaved changes can be shown in it. */
-export default async function PreviewPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function PreviewPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ page?: string }>;
+}) {
   const { slug } = await params;
+  const { page } = await searchParams;
   const user = await requireUser();
   const tenant = await getTenantBySlugForUser(slug, user.id);
   if (!tenant) notFound();
 
   const data = await getStorefrontData(tenant.id, tenant.slug, tenant.name, tenant.theme_id);
-  return <StorefrontPreview initialData={data} />;
+  // Product and checkout pages show the first dish and two sample dishes in the basket.
+  const showing = page === "product" || page === "checkout" ? page : "home";
+  return <StorefrontPreview initialData={data} page={showing} productId={data.products[0]?.id} />;
 }

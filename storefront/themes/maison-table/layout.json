@@ -3,7 +3,8 @@
   "templates": {
     "home": "restaurant-home",
     "product": "restaurant-product",
-    "category": "restaurant-category"
+    "category": "restaurant-category",
+    "checkout": "restaurant-checkout"
   },
   "pages": {
     "home": [
@@ -38,7 +39,7 @@
         "settings": {
           "variant": "maison",
           "eyebrow": "The courses",
-          "title": "À la carte"
+          "title": "\u00c0 la carte"
         }
       },
       {
@@ -65,6 +66,64 @@
       },
       {
         "id": "footer-1",
+        "type": "footer",
+        "settings": {
+          "variant": "maison",
+          "caption": "Dining room & kitchen"
+        }
+      }
+    ],
+    "product": [
+      {
+        "id": "navbar-product",
+        "type": "navbar",
+        "settings": {
+          "variant": "maison",
+          "announcementText": "Dinner and takeaway, nightly from six",
+          "categoriesLink": "Courses",
+          "menuLink": "Menu",
+          "offersLink": "Offers",
+          "infoLink": "Visit"
+        }
+      },
+      {
+        "id": "product-detail-1",
+        "type": "product-detail",
+        "settings": {
+          "variant": "maison"
+        }
+      },
+      {
+        "id": "footer-product",
+        "type": "footer",
+        "settings": {
+          "variant": "maison",
+          "caption": "Dining room & kitchen"
+        }
+      }
+    ],
+    "checkout": [
+      {
+        "id": "navbar-checkout",
+        "type": "navbar",
+        "settings": {
+          "variant": "maison",
+          "announcementText": "Dinner and takeaway, nightly from six",
+          "categoriesLink": "Courses",
+          "menuLink": "Menu",
+          "offersLink": "Offers",
+          "infoLink": "Visit"
+        }
+      },
+      {
+        "id": "checkout-1",
+        "type": "checkout",
+        "settings": {
+          "variant": "maison"
+        }
+      },
+      {
+        "id": "footer-checkout",
         "type": "footer",
         "settings": {
           "variant": "maison",

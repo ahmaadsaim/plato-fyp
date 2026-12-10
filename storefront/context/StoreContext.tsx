@@ -25,9 +25,12 @@ const StoreContext = createContext<StoreContextType | null>(null)
 
 export function StoreProvider({
   initialConfig,
+  sampleCart,
   children,
 }: {
   initialConfig: StoreConfig
+  /** Start with two dishes in the basket and never touch the saved one (the theme editor's preview). */
+  sampleCart?: boolean
   children: React.ReactNode
 }) {
   const [config, setConfig] = useState<StoreConfig>(initialConfig)
@@ -37,6 +40,18 @@ export function StoreProvider({
 
   const [cartOpen, setCartOpen] = useState(false)
   const [cartItems, setCartItems] = useState<CartItem[]>(() => {
+    if (sampleCart) {
+      return initialConfig.products.slice(0, 2).map((p, index) => ({
+        id: `sample-${index}`,
+        productId: p.id,
+        name: p.name,
+        description: p.description,
+        image: p.image,
+        price: p.price,
+        quantity: index + 1,
+        totalPrice: p.price * (index + 1),
+      }))
+    }
     if (typeof window === 'undefined') return []
     try {
       const savedCart = localStorage.getItem(`cart_${initialConfig.storeId || 'default'}`)
@@ -49,12 +64,13 @@ export function StoreProvider({
 
   // Save cart to localStorage on changes
   useEffect(() => {
+    if (sampleCart) return
     try {
       localStorage.setItem(`cart_${config.storeId || 'default'}`, JSON.stringify(cartItems))
     } catch (e) {
       console.error('Failed to save cart to localStorage:', e)
     }
-  }, [cartItems, config.storeId])
+  }, [cartItems, config.storeId, sampleCart])
 
   // Inject dynamic brand CSS variables
   useEffect(() => {

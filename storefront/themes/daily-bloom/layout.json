@@ -3,7 +3,8 @@
   "templates": {
     "home": "restaurant-home",
     "product": "restaurant-product",
-    "category": "restaurant-category"
+    "category": "restaurant-category",
+    "checkout": "restaurant-checkout"
   },
   "pages": {
     "home": [
@@ -69,7 +70,67 @@
         "type": "footer",
         "settings": {
           "variant": "bloom",
-          "caption": "Café & bakery"
+          "caption": "Caf\u00e9 & bakery"
+        }
+      }
+    ],
+    "product": [
+      {
+        "id": "navbar-product",
+        "type": "navbar",
+        "settings": {
+          "variant": "bloom",
+          "announcementText": "Fresh bakes from 7am",
+          "ctaText": "Order ahead",
+          "categoriesLink": "Favourites",
+          "menuLink": "Menu",
+          "offersLink": "Treats",
+          "infoLink": "Visit"
+        }
+      },
+      {
+        "id": "product-detail-1",
+        "type": "product-detail",
+        "settings": {
+          "variant": "bloom"
+        }
+      },
+      {
+        "id": "footer-product",
+        "type": "footer",
+        "settings": {
+          "variant": "bloom",
+          "caption": "Caf\u00e9 & bakery"
+        }
+      }
+    ],
+    "checkout": [
+      {
+        "id": "navbar-checkout",
+        "type": "navbar",
+        "settings": {
+          "variant": "bloom",
+          "announcementText": "Fresh bakes from 7am",
+          "ctaText": "Order ahead",
+          "categoriesLink": "Favourites",
+          "menuLink": "Menu",
+          "offersLink": "Treats",
+          "infoLink": "Visit"
+        }
+      },
+      {
+        "id": "checkout-1",
+        "type": "checkout",
+        "settings": {
+          "variant": "bloom"
+        }
+      },
+      {
+        "id": "footer-checkout",
+        "type": "footer",
+        "settings": {
+          "variant": "bloom",
+          "caption": "Caf\u00e9 & bakery"
         }
       }
     ]

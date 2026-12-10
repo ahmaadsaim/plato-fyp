@@ -9,6 +9,7 @@ export interface AssistantRequest {
 }
 
 const SUGGESTIONS = ["Add a menu item", "Add many items from my menu card", "Design my store"];
+const THEME_SUGGESTION = "Create a theme from a reference";
 
 export function HomeView({
   userName,
@@ -17,6 +18,7 @@ export function HomeView({
   onAsk,
   onAddProduct,
   onChooseTheme,
+  onCreateTheme,
 }: {
   userName: string;
   storeName: string;
@@ -24,11 +26,14 @@ export function HomeView({
   onAsk: (request: AssistantRequest) => void;
   onAddProduct: () => void;
   onChooseTheme: () => void;
+  /** Opens the theme studio, with the reference picture when one was attached. */
+  onCreateTheme: (reference?: File) => void;
 }) {
   const [prompt, setPrompt] = useState("");
   const [menuCard, setMenuCard] = useState<File | undefined>(undefined);
   const fileRef = useRef<HTMLInputElement>(null);
   const cardFileRef = useRef<HTMLInputElement>(null);
+  const referenceRef = useRef<HTMLInputElement>(null);
   const canAsk = prompt.trim() !== "" || !!menuCard;
 
   const ask = (text = prompt) => onAsk({ prompt: text.trim(), menuCard });
@@ -79,6 +84,13 @@ export function HomeView({
             >
               Attach menu card
             </button>
+            <button
+              type="button"
+              onClick={() => referenceRef.current?.click()}
+              className="px-3 py-1.5 rounded-full border border-zinc-200 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 cursor-pointer whitespace-nowrap"
+            >
+              Attach design reference
+            </button>
             {menuCard && (
               <button
                 type="button"
@@ -89,6 +101,17 @@ export function HomeView({
                 {menuCard.name} ×
               </button>
             )}
+            <input
+              ref={referenceRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              hidden
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) onCreateTheme(file);
+                e.target.value = "";
+              }}
+            />
             <input
               ref={fileRef}
               type="file"
@@ -111,11 +134,11 @@ export function HomeView({
       </form>
 
       <div className="mt-3 flex flex-wrap justify-center gap-2">
-        {SUGGESTIONS.map((suggestion) => (
+        {[...SUGGESTIONS, THEME_SUGGESTION].map((suggestion) => (
           <button
             key={suggestion}
             type="button"
-            onClick={() => ask(suggestion)}
+            onClick={() => (suggestion === THEME_SUGGESTION ? onCreateTheme() : ask(suggestion))}
             className="px-3 py-1.5 rounded-full border border-zinc-200 bg-white text-xs text-zinc-600 hover:text-zinc-900 hover:border-zinc-300 cursor-pointer"
           >
             {suggestion}
