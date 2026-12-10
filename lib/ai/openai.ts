@@ -85,9 +85,8 @@ export async function streamChat(
   onToken: (piece: string) => void,
   tools?: unknown[]
 ) {
-  let response: Response;
-  try {
-    response = await fetch(`${config.baseUrl}/chat/completions`, {
+  const send = (extra: Record<string, unknown>) =>
+    fetch(`${config.baseUrl}/chat/completions`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.key}` },
       body: JSON.stringify({
@@ -97,9 +96,23 @@ export async function streamChat(
         stream_options: { include_usage: true },
         max_completion_tokens: maxOutputTokens,
         ...(tools?.length ? { tools } : {}),
+        ...extra,
       }),
       signal: AbortSignal.timeout(90_000),
     });
+
+  let response: Response;
+  try {
+    // Reasoning models (like gpt-6-sol) refuse function tools on this endpoint unless reasoning is off for that
+    // request. The step that reads the tool results and writes the answer has no tools, so it still reasons.
+    response = await send(tools?.length ? { reasoning_effort: process.env.AI_TOOLS_REASONING_EFFORT?.trim() || "none" } : {});
+    // A model without reasoning does not know the setting; ask again without it.
+    if (response.status === 400 && tools?.length) {
+      const detail = await response.clone().text().catch(() => "");
+      if (/reasoning_effort/.test(detail) && /unsupported|unknown|unrecognized|not supported with/i.test(detail) && !/Function tools with reasoning_effort/.test(detail)) {
+        response = await send({});
+      }
+    }
   } catch {
     throw new AiError("The AI did not answer in time. Please try again.");
   }
