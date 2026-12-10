@@ -17,6 +17,7 @@ export const menuItemSchema = z.object({
   category: z.string().trim().min(1).max(40).describe("The heading the dish is printed under on the card, such as Burgers or Drinks"),
 });
 export const menuSchema = z.object({
+  picture: z.string().trim().max(300).optional().describe("FIRST say in one sentence what the picture shows (for example: a printed menu with three columns of burgers and prices), or that you cannot see a picture"),
   items: z.array(menuItemSchema).max(MAX_ITEMS),
 });
 export type MenuItemInput = z.infer<typeof menuItemSchema>;
@@ -27,10 +28,10 @@ const prompt = () => {
   return `You read photos of restaurant menu cards. List EVERY dish on the card, top to bottom and column by column, exactly as printed: the dish's own name, its short description if any, its price, and the heading it sits under.
 Answer with ONE JSON object matching this JSON Schema (no text outside the JSON):
 ${JSON.stringify(schema)}
-Rules: copy names and prices exactly, do not invent dishes or prices, skip anything that is not a dish (address, phone number, slogans). If the picture is not a menu or nothing is readable, answer {"items":[]}.`;
+Rules: copy names and prices exactly, do not invent dishes or prices, skip anything that is not a dish (address, phone number, slogans). Menus are often photographed at an angle, with glare, in several columns or in a decorative style: read them anyway, even if only part is clear, and list every dish you can read. Answer {"items":[]} only when the picture truly has no dishes.`;
 };
 
-export function checkMenu(text: string): { ok: true; items: MenuItemInput[] } | { ok: false; problems: string[] } {
+export function checkMenu(text: string): { ok: true; items: MenuItemInput[]; picture: string } | { ok: false; problems: string[] } {
   let raw: unknown;
   try {
     raw = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
@@ -38,7 +39,7 @@ export function checkMenu(text: string): { ok: true; items: MenuItemInput[] } | 
     return { ok: false, problems: ["The answer was not valid JSON."] };
   }
   const result = menuSchema.safeParse(raw);
-  if (result.success) return { ok: true, items: result.data.items };
+  if (result.success) return { ok: true, items: result.data.items, picture: result.data.picture ?? "" };
   return { ok: false, problems: result.error.issues.slice(0, 8).map((i) => `${i.path.join(".") || "answer"}: ${i.message}`) };
 }
 
@@ -55,7 +56,10 @@ export async function readMenuImage(config: AiConfig, image: string, note: strin
     promptTokens += answer.promptTokens;
     completionTokens += answer.completionTokens;
     const checked = checkMenu(answer.text);
-    if (checked.ok) return { items: checked.items, promptTokens, completionTokens };
+    if (checked.ok) {
+      if (!checked.items.length) console.error("[menu] no dishes found. The model said it sees:", checked.picture || "(nothing)", "| raw:", answer.text.slice(0, 300));
+      return { items: checked.items, picture: checked.picture, promptTokens, completionTokens };
+    }
     messages.push({ role: "assistant", content: answer.text }, { role: "user", content: `That did not match the schema:\n- ${checked.problems.join("\n- ")}\nSend the complete corrected JSON object again.` });
   }
   throw new AiError("I could not turn that picture into a menu. Try a sharper, straight-on photo.");
