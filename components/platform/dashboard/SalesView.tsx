@@ -75,9 +75,17 @@ export function SalesView({ slug, storeName }: { slug: string; storeName: string
     let cancelled = false;
     const refresh = () => getSalesAction(slug).then((result) => !cancelled && show(result));
     refresh();
-    const timer = setInterval(refresh, 20000);
+
+    // The server says "changed" the moment an order arrives or is updated, so nothing waits for a timer.
+    const live = new EventSource(`/api/sales/stream?slug=${encodeURIComponent(slug)}`);
+    live.onmessage = (event) => event.data === "changed" && refresh();
+    // After a dropped connection the browser reconnects by itself; catch up on what was missed.
+    live.onopen = () => refresh();
+    // A slow check as a safety net, for example when a proxy blocks the live line.
+    const timer = setInterval(refresh, 60000);
     return () => {
       cancelled = true;
+      live.close();
       clearInterval(timer);
     };
   }, [slug, show]);
