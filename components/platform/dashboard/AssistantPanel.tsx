@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Maximize2, Minimize2, SquarePen, X } from "lucide-react";
+import { askAssistantAction } from "@/app/actions/assistant";
 import type { AssistantRequest } from "./HomeView";
 
 type Intent = "bulk" | "design" | "item" | "other";
@@ -41,8 +42,13 @@ interface Exchange {
   text: string;
   action?: "product" | "theme" | "studio";
   label?: string;
+  /** Waiting for the AI. */
+  pending?: boolean;
+  /** Answered by the built-in keywords, not the AI. */
+  demo?: boolean;
 }
 
+const LABELS = { product: "Add a product yourself", theme: "Open Theme & Design", studio: "Make a theme from a picture" } as const;
 const KEEP = 3;
 const STORAGE = "plato_assistant_history";
 
@@ -58,12 +64,14 @@ function load(): Exchange[] {
 
 /** The assistant, as a panel beside the page. Nothing is changed yet: replies are a demo. */
 export function AssistantPanel({
+  storeName,
   request,
   onClose,
   onAddProduct,
   onChooseTheme,
   onCreateTheme,
 }: {
+  storeName: string;
   /** A question to answer as soon as the panel is open. Each one has its own `nonce`. */
   request: (AssistantRequest & { nonce: number }) | null;
   onClose: () => void;
@@ -77,21 +85,31 @@ export function AssistantPanel({
   const end = useRef<HTMLDivElement>(null);
   const handled = useRef<number | null>(null);
 
-  const answer = (asked: AssistantRequest) => {
-    const reply = REPLIES[detectIntent(asked)];
-    const exchange: Exchange = {
-      id: `${Date.now()}`,
-      prompt: asked.prompt || "Here is my menu card",
-      attachment: asked.menuCard?.name,
-      text: reply.text,
-      action: reply.action,
-      label: reply.label,
-    };
+  const save = (list: Exchange[]) => {
+    try {
+      localStorage.setItem(STORAGE, JSON.stringify(list.filter((e) => !e.pending)));
+    } catch {}
+  };
+
+  const answer = async (asked: AssistantRequest) => {
+    const id = `${Date.now()}`;
+    const prompt = asked.prompt || "Here is my menu card";
+    const base: Exchange = { id, prompt, attachment: asked.menuCard?.name, text: "", pending: true };
+    const past = history.filter((e) => !e.pending).map((e) => ({ prompt: e.prompt, text: e.text }));
+    setHistory((current) => [...current, base].slice(-KEEP));
+
+    let done: Exchange;
+    try {
+      const reply = await askAssistantAction(storeName, past, asked.menuCard ? `${prompt} (a photo of my menu card is attached; you cannot read it yet)` : prompt);
+      if (reply) done = { ...base, pending: false, text: reply.text, action: reply.action, label: reply.action && LABELS[reply.action] };
+      else throw new Error("not set up");
+    } catch {
+      const fallback = REPLIES[detectIntent(asked)];
+      done = { ...base, pending: false, demo: true, text: fallback.text, action: fallback.action, label: fallback.label };
+    }
     setHistory((current) => {
-      const next = [...current, exchange].slice(-KEEP);
-      try {
-        localStorage.setItem(STORAGE, JSON.stringify(next));
-      } catch {}
+      const next = current.map((e) => (e.id === id ? done : e));
+      save(next);
       return next;
     });
   };
@@ -99,7 +117,7 @@ export function AssistantPanel({
   useEffect(() => {
     if (!request || handled.current === request.nonce) return;
     handled.current = request.nonce;
-    answer(request);
+    void answer(request);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [request]);
 
@@ -115,9 +133,7 @@ export function AssistantPanel({
 
   const clear = () => {
     setHistory([]);
-    try {
-      localStorage.removeItem(STORAGE);
-    } catch {}
+    save([]);
   };
 
   const iconButton = "rounded-full border border-zinc-200 p-2 text-zinc-600 hover:bg-zinc-50 cursor-pointer";
@@ -153,16 +169,18 @@ export function AssistantPanel({
               {exchange.attachment && <span className="mt-1 block text-[11px] text-zinc-500">Attached: {exchange.attachment}</span>}
             </p>
             <div className="max-w-[92%] space-y-3 rounded-3xl rounded-bl-md bg-zinc-50 px-4 py-3 text-sm text-zinc-700">
-              <span className="inline-block rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                Demo: nothing is changed yet
-              </span>
-              <p>{exchange.text}</p>
-              {exchange.action && exchange.label && (
+              {exchange.demo && (
+                <span className="inline-block rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                  Demo replies: the AI is not set up
+                </span>
+              )}
+              <p>{exchange.pending ? <span className="text-zinc-400">Thinking...</span> : exchange.text}</p>
+              {!exchange.pending && exchange.action && exchange.label && (
                 <button type="button" onClick={() => run(exchange.action)} className="rounded-full bg-lime-500 px-3.5 py-1.5 text-xs font-bold text-black hover:bg-lime-400 cursor-pointer">
                   {exchange.label}
                 </button>
               )}
-              {exchange.action === "theme" && (
+              {!exchange.pending && exchange.action === "theme" && (
                 <button type="button" onClick={() => run("studio")} className="ml-2 rounded-full border border-zinc-300 px-3.5 py-1.5 text-xs font-semibold text-zinc-800 hover:bg-white cursor-pointer">
                   Make one from a picture
                 </button>
@@ -177,7 +195,7 @@ export function AssistantPanel({
         onSubmit={(e) => {
           e.preventDefault();
           if (!text.trim()) return;
-          answer({ prompt: text.trim() });
+          void answer({ prompt: text.trim() });
           setText("");
         }}
         className="m-3 flex items-end gap-2 rounded-2xl border border-zinc-200 p-2 focus-within:border-lime-500"
@@ -196,7 +214,7 @@ export function AssistantPanel({
           placeholder="Ask the assistant"
           className="w-full resize-none bg-transparent px-2 py-1 text-sm focus:outline-none"
         />
-        <button type="submit" disabled={!text.trim()} className="rounded-full bg-zinc-900 px-3.5 py-1.5 text-xs font-bold text-white disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed">
+        <button type="submit" disabled={!text.trim() || history.some((e) => e.pending)} className="rounded-full bg-zinc-900 px-3.5 py-1.5 text-xs font-bold text-white disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed">
           Send
         </button>
       </form>
