@@ -119,7 +119,7 @@ export async function answerMenuPhoto(
     const read = await readMenuImage(config, image, note.slice(0, 300));
     await pool.query("INSERT INTO ai_theme_runs (user_id, model, prompt_tokens, completion_tokens, succeeded, kind) VALUES ($1, $2, $3, $4, TRUE, 'chat')", [context.userId, config.model, read.promptTokens, read.completionTokens]);
     if (!read.items.length) {
-      hooks.onToken("I could not find any dishes in that picture. Try a sharper, straight-on photo of the menu card.");
+      hooks.onToken(`I could not find any dishes in that picture.${read.picture ? ` What I can see: ${read.picture}` : ""} Try a sharper, straight-on photo, or attach it again as a Menu card.`);
       return;
     }
     const symbol = (await pool.query<{ s: string }>("SELECT currency_symbol AS s FROM store_settings WHERE tenant_id = $1", [context.tenantId])).rows[0]?.s ?? "";
