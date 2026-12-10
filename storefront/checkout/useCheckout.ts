@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { OrderCustomerInfo } from "@/storefront/types/store";
 import { useStore } from "@/storefront/context/StoreContext";
 import { useStoreHref } from "@/storefront/PageContext";
+import { placeOrderAction } from "@/app/actions/orders";
 
 export type PaymentMethod = "cod" | "card" | "whatsapp";
 
@@ -17,6 +18,9 @@ export function useCheckout() {
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cod");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [placedTotal, setPlacedTotal] = useState(0);
+  const [orderNumber, setOrderNumber] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [formData, setFormData] = useState<OrderCustomerInfo>({
     name: "",
     phone: "",
@@ -34,20 +38,27 @@ export function useCheckout() {
 
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setIsSubmitting(true);
+    setError(null);
 
-    const orderPayload = {
-      orderId: `ORD-${Date.now().toString().slice(-6)}`,
-      storeId: config.storeId || "default",
-      customer: formData,
-      branch: selectedBranch,
-      items: cartItems,
-      subtotal: cartSubtotal,
-      deliveryFee,
-      total: cartTotal,
-      paymentMethod,
-      createdAt: new Date().toISOString(),
-    };
+    // Save the order for the store owner first. The sample store (no real address) has nowhere to save to.
+    const slug = config.storeId;
+    if (slug && slug !== "default") {
+      const saved = await placeOrderAction(slug, {
+        customer: formData,
+        items: cartItems.map((item) => ({ productId: String(item.productId), quantity: item.quantity, instructions: item.instructions })),
+        paymentMethod,
+      });
+      if (!saved.success) {
+        setError(saved.error);
+        setIsSubmitting(false);
+        return;
+      }
+      setOrderNumber(saved.orderNumber);
+    }
+    // The basket is emptied below, so keep what was ordered for the confirmation.
+    setPlacedTotal(cartTotal);
 
     // If WhatsApp payment/order method is selected
     if (paymentMethod === "whatsapp" && metadata?.contact?.whatsapp) {
@@ -65,22 +76,9 @@ export function useCheckout() {
       const whatsappUrl = `https://wa.me/${metadata.contact.whatsapp.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(message)}`;
       clearCart();
       window.open(whatsappUrl, "_blank");
+      setIsSubmitting(false);
       setOrderPlaced(true);
       return;
-    }
-
-    // Standard order submission
-    try {
-      const apiEndpoint = process.env.NEXT_PUBLIC_SAAS_API_URL;
-      if (apiEndpoint) {
-        await fetch(`${apiEndpoint}/api/orders`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(orderPayload),
-        });
-      }
-    } catch (err) {
-      console.warn("Order webhook call failed, proceeding to confirmation:", err);
     }
 
     setIsSubmitting(false);
@@ -89,7 +87,7 @@ export function useCheckout() {
 
     setTimeout(() => {
       router.push(href("/"));
-    }, 3500);
+    }, 6000);
   };
 
   return {
@@ -107,6 +105,9 @@ export function useCheckout() {
     hasWhatsapp: !!metadata?.contact?.whatsapp,
     isSubmitting,
     orderPlaced,
+    orderNumber,
+    placedTotal,
+    error,
     handlePlaceOrder,
     homeHref: href("/"),
   };

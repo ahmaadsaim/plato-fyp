@@ -15,6 +15,7 @@ function CheckoutPageContent() {
     cartSubtotal,
     deliveryFee,
     cartTotal,
+    placedTotal,
     formatPrice,
     formData,
     handleInputChange,
@@ -45,7 +46,7 @@ function CheckoutPageContent() {
           <div className="p-4 bg-gray-50 rounded-2xl mb-6 text-left border border-gray-100 text-xs space-y-1">
             <p className="text-gray-400 font-mono">Deliver to: <span className="text-gray-800 font-medium">{formData.address}, {formData.city}</span></p>
             <p className="text-gray-400 font-mono">Payment: <span className="text-gray-800 font-medium uppercase">{paymentMethod}</span></p>
-            <p className="text-gray-400 font-mono">Total Paid: <span className="text-gray-900 font-bold">{formatPrice(cartTotal)}</span></p>
+            <p className="text-gray-400 font-mono">Total Paid: <span className="text-gray-900 font-bold">{formatPrice(placedTotal)}</span></p>
           </div>
           <Link
             href="/"
