@@ -11,7 +11,7 @@ import { ImageLibrary } from "./ImageLibrary";
 import { NewRestaurantOnboarding } from "./NewRestaurantOnboarding";
 import { Sidebar } from "./Sidebar";
 import { HomeView, type AssistantRequest } from "./HomeView";
-import { AssistantPanel } from "./AssistantPanel";
+import { AssistantPanel, type MadeTheme } from "./AssistantPanel";
 import { GeneralSettingsView } from "./GeneralSettingsView";
 import { RestaurantMenuCustomizationView } from "./RestaurantMenuCustomizationView";
 import { RestaurantThemeCustomizationView } from "./RestaurantThemeCustomizationView";
@@ -100,7 +100,7 @@ export function DashboardView({
     () => [...initialThemes.filter((t) => !madeThemes.some((m) => m.id === t.id)), ...madeThemes],
     [initialThemes, madeThemes]
   );
-  const [studio, setStudio] = useState<{ file?: File } | null>(null);
+  const [studio, setStudio] = useState<{ file?: File; made?: MadeTheme } | null>(null);
   const [themeToTry, setThemeToTry] = useState<string | null>(null);
   const [assistantRequest, setAssistantRequest] = useState<(AssistantRequest & { nonce: number }) | null>(null);
   const [assistantOpen, setAssistantOpen] = useState(false);
@@ -445,7 +445,12 @@ export function DashboardView({
             onClose={() => setAssistantOpen(false)}
             onAddProduct={() => openEditor("new")}
             onChooseTheme={() => navigate("restaurant-theme")}
-            onCreateTheme={() => setStudio({})}
+            onReviewTheme={(made) => setStudio({ made })}
+            onThemeSaved={(theme) => setMadeThemes((current) => [...current.filter((t) => t.id !== theme.id), theme])}
+            onTryTheme={(themeId) => {
+              setThemeToTry(themeId);
+              navigate("restaurant-theme");
+            }}
           />
         )}
       </div>
@@ -456,6 +461,7 @@ export function DashboardView({
           slug={selectedTenant.slug}
           userName={user.name}
           initialFile={studio.file}
+          initialResult={studio.made && { theme: studio.made.summary, names: studio.made.names, description: studio.made.description, report: studio.made.report }}
           onClose={() => setStudio(null)}
           onSaved={(theme) => setMadeThemes((current) => [...current.filter((t) => t.id !== theme.id), theme])}
           onApply={(themeId) => {

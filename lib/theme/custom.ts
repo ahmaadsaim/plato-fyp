@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { pool } from "@/lib/db";
-import { askJson, getAiConfig, AiError } from "@/lib/ai/openai";
+import { askJson, getAiConfig, streamChat, AiError } from "@/lib/ai/openai";
 import { loadTheme } from "./repository";
 import { buildTheme, checkTheme, DESIGNS, parseIdea, ThemeAiError, type AiThemeIdea, type CheckReport } from "./generate";
 
@@ -43,7 +43,7 @@ export async function createThemeFromReference(
   }
 
   const used = await pool.query<{ count: number }>(
-    "SELECT COUNT(*)::int AS count FROM ai_theme_runs WHERE user_id = $1 AND created_at > now() - interval '24 hours'",
+    "SELECT COUNT(*)::int AS count FROM ai_theme_runs WHERE user_id = $1 AND kind = 'theme' AND created_at > now() - interval '24 hours'",
     [user.id]
   );
   if (used.rows[0].count >= DAILY_LIMIT()) {
@@ -79,6 +79,11 @@ export async function createThemeFromReference(
     throw error;
   }
 
+  return saveDraft(user, idea);
+}
+
+/** Builds a theme from the AI's idea, checks it on every page and saves it as the owner's private draft. */
+async function saveDraft(user: { id: string; name: string }, idea: AiThemeIdea): Promise<GeneratedTheme> {
   const base = await loadTheme(DESIGNS[idea.design]);
   const themeId = `${slug(idea.names[0])}-${randomBytes(2).toString("hex")}`;
   const built = buildTheme(base, idea, themeId);
@@ -105,6 +110,87 @@ export async function createThemeFromReference(
   );
 
   return { themeId, names: idea.names, description: idea.description, bestFor: idea.bestFor, mood: idea.mood, report };
+}
+
+async function assertAllowance(userId: string) {
+  const used = await pool.query<{ count: number }>(
+    "SELECT COUNT(*)::int AS count FROM ai_theme_runs WHERE user_id = $1 AND kind = 'theme' AND created_at > now() - interval '24 hours'",
+    [userId]
+  );
+  if (used.rows[0].count >= DAILY_LIMIT()) {
+    throw new CustomThemeError(`You have made ${DAILY_LIMIT()} themes with the AI today. Try again tomorrow.`);
+  }
+}
+
+const BRIEF_PROMPT = SYSTEM_PROMPT.replace(
+  "Reply with JSON only:",
+  "First write 2 short sentences about the look you will make, in plain words. Then a line with only ### and then the JSON, with no code fences:"
+).replace(
+  "Copy is generic (no business names).",
+  "If the user names a brand, take inspiration from its style (colours, mood, layout) but never use its name, logo or slogans. Copy is generic (no business names)."
+);
+
+/**
+ * Makes a theme from words alone, such as "a theme like KFC". The AI's first few sentences are
+ * passed to `onToken` as they arrive; `onStep` reports the stages.
+ */
+export async function createThemeFromBrief(
+  user: { id: string; name: string },
+  brief: string,
+  hooks: { onStep: (text: string) => void; onToken: (piece: string) => void }
+): Promise<GeneratedTheme> {
+  const config = getAiConfig();
+  if (!config) throw new CustomThemeError("The AI is not set up yet. Add OPENAI_API_KEY and OPENAI_MODEL to the server's environment.");
+  await assertAllowance(user.id);
+
+  hooks.onStep("Reading your request");
+  let notesDone = false;
+  let buffer = "";
+  let answer;
+  try {
+    answer = await streamChat(
+      config,
+      [
+        { role: "system", content: BRIEF_PROMPT },
+        { role: "user", content: `Make a theme: ${brief.slice(0, 300)}` },
+      ],
+      MAX_OUTPUT_TOKENS() + 150,
+      (piece) => {
+        if (notesDone) return;
+        buffer += piece;
+        const marker = buffer.indexOf("#");
+        if (marker === -1) {
+          // Hold back a trailing "{" in case the notes were skipped.
+          if (!buffer.includes("{")) hooks.onToken(piece);
+          return;
+        }
+        // Everything before the marker has been shown; stop printing.
+        notesDone = true;
+        const before = buffer.slice(0, marker);
+        const shown = buffer.length - piece.length;
+        if (before.length > shown) hooks.onToken(before.slice(shown));
+      }
+    );
+    await pool.query(
+      "INSERT INTO ai_theme_runs (user_id, model, prompt_tokens, completion_tokens, succeeded, kind) VALUES ($1, $2, $3, $4, TRUE, 'theme')",
+      [user.id, config.model, answer.promptTokens, answer.completionTokens]
+    );
+  } catch (error) {
+    await pool.query("INSERT INTO ai_theme_runs (user_id, model, succeeded, kind) VALUES ($1, $2, FALSE, 'theme')", [user.id, config.model]).catch(() => {});
+    if (error instanceof AiError) throw new CustomThemeError(error.message);
+    throw error;
+  }
+
+  hooks.onStep("Building the home, dish and checkout pages");
+  let idea: AiThemeIdea;
+  try {
+    idea = parseIdea(answer.text);
+  } catch (error) {
+    if (error instanceof ThemeAiError) throw new CustomThemeError(error.message);
+    throw error;
+  }
+  hooks.onStep("Testing every page");
+  return saveDraft(user, idea);
 }
 
 /** Names a draft, picks who can see it and makes it a real theme on the owner's list. */
