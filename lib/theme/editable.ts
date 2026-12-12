@@ -86,6 +86,12 @@ export const EDITABLE_TEXT = {
   },
 } as const;
 
+/** The pictures an owner can swap from the theme editor: section name, then field and label. */
+export const EDITABLE_IMAGES = {
+  hero: { image: "Hero picture" },
+  promo: { bannerImage: "Offer picture" },
+} as const;
+
 export interface TextStyle {
   color?: string;
   /** Percent of the theme's size. */
@@ -119,6 +125,11 @@ export function cleanContent(content: unknown): StoreContent {
     const given = (content as StoreContent | undefined)?.[section];
     if (!given) continue;
     const clean: SectionContent = {};
+    // A picture is an address from the owner's library, never inline data.
+    for (const field of Object.keys((EDITABLE_IMAGES as Record<string, Record<string, string>>)[section] ?? {})) {
+      const address = given[field];
+      if (typeof address === "string" && /^https?:\/\/\S+$/.test(address) && address.length <= 600) clean[field] = address;
+    }
     const styles: Record<string, TextStyle> = {};
     for (const field of Object.keys(fields)) {
       const text = given[field];

@@ -224,7 +224,7 @@ function Hero({ settings, restaurant, products }: Props) {
     <section className="relative overflow-hidden" style={{ background: photoBackground ? "#111" : t.bg, color: t.fg, fontFamily: bodyFont }}>
       {photoBackground && (
         <>
-          <Photo eager src={photo} alt="" sizes="100vw" />
+          <Photo eager edit="image" src={photo} alt="" sizes="100vw" />
           <div className="absolute inset-0 bg-black/55" aria-hidden="true" />
         </>
       )}
@@ -250,7 +250,7 @@ function Hero({ settings, restaurant, products }: Props) {
         </div>
         {hasImage && (
           <div className={`relative mx-auto w-full ${centered ? "max-w-2xl" : "max-w-xl"} overflow-hidden ${shape}`} style={{ borderColor: t.fg }}>
-            <Photo eager src={photo} alt={restaurant.name} sizes="(max-width: 1024px) 100vw, 50vw" />
+            <Photo eager edit="image" src={photo} alt={restaurant.name} sizes="(max-width: 1024px) 100vw, 50vw" />
           </div>
         )}
       </div>
@@ -437,7 +437,7 @@ function Promo({ settings, products }: Props) {
     <section id="promo-section" className="scroll-mt-24" style={{ background: t.bg, color: t.fg, fontFamily: bodyFont }}>
       {s.style === "split" ? (
         <div className="grid items-center lg:grid-cols-2">
-          <div className="relative min-h-64 self-stretch"><Photo src={photo} alt="" sizes="(max-width: 1024px) 100vw, 50vw" /></div>
+          <div className="relative min-h-64 self-stretch"><Photo edit="bannerImage" src={photo} alt="" sizes="(max-width: 1024px) 100vw, 50vw" /></div>
           {body}
         </div>
       ) : (

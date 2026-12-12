@@ -202,11 +202,14 @@ export function ImagePicker({
   slug,
   selectedId,
   onSelect,
+  onReset,
   onClose,
 }: {
   slug: string;
   selectedId?: string;
   onSelect: (image: MediaAsset) => void;
+  /** Offered when a picture has been replaced: go back to the picture the theme came with. */
+  onReset?: () => void;
   onClose: () => void;
 }) {
   return (
@@ -228,6 +231,11 @@ export function ImagePicker({
             <X className="w-4 h-4" />
           </button>
         </div>
+        {onReset && (
+          <button type="button" onClick={onReset} className="rounded-full border border-zinc-200 px-4 py-1.5 text-xs font-bold text-zinc-700 hover:bg-zinc-50 cursor-pointer">
+            Use the theme&apos;s own picture
+          </button>
+        )}
         <ImageLibrary slug={slug} selectedId={selectedId} onSelect={onSelect} />
       </div>
     </div>

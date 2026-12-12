@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Image from "@/components/ui/MediaImage";
 import type { SectionComponentProps } from "@/lib/theme/types";
-import { EditableText } from "@/storefront/EditableText";
+import { EditableText, useImageEdit } from "@/storefront/EditableText";
 import { Container } from "@/components/ui/Container";
 
 interface PromoSettings {
@@ -30,6 +30,7 @@ export function PromoSection({
     eyebrow = "🎉 Limited Time Special Offer",
     discountLabel = "(20% OFF)",
   } = settings || {};
+  const imageEdit = useImageEdit("bannerImage");
 
   const [copied, setCopied] = useState(false);
 
@@ -59,6 +60,7 @@ export function PromoSection({
               fill
               sizes="100vw"
               className="object-cover opacity-15"
+              {...imageEdit}
             />
             <div
               className="absolute inset-0"
