@@ -152,6 +152,64 @@ html:has([data-dashboard]) body {
   overscroll-behavior: none;
 }
 
+/* Landing page: section links land below the pinned top bar. */
+html:has([data-landing]) {
+  scroll-padding-top: 5rem;
+  scroll-behavior: smooth;
+}
+
+/* Landing page: a row that scrolls sideways forever (the list is rendered twice). */
+@keyframes landing-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(calc(-50% - 0.625rem)); }
+}
+
+.landing-marquee {
+  animation: landing-marquee 60s linear infinite;
+}
+
+.landing-marquee-reverse {
+  animation: landing-marquee 70s linear infinite reverse;
+}
+
+/* Hovering the row stops it, so a card can be read and picked. */
+.landing-marquee-row:hover :is(.landing-marquee, .landing-marquee-reverse) {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-marquee, .landing-marquee-reverse { animation: none; }
+}
+
+/* Landing page: the line sweeping down the menu photo in "How it works". */
+@keyframes landing-scan {
+  0% { transform: translateY(-15%); }
+  50% { transform: translateY(100%); }
+  100% { transform: translateY(-15%); }
+}
+
+.landing-scan {
+  animation: landing-scan 4.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-scan { animation: none; }
+}
+
+/* Landing page: a phone's screen settling in after the visitor picks another store design. */
+@keyframes phone-screen-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+.phone-screen-in {
+  animation: phone-screen-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone-screen-in { animation-duration: 0.01s; }
+}
+
 /* Looks a generated theme can ask for on top of its design. Only boxes and buttons change, never round pictures. */
 #theme-root[data-shape="sharp"] [class*="rounded"]:not([class*="full"]) { border-radius: 2px !important; }
 #theme-root[data-shape="soft"] [class*="rounded"]:not([class*="full"]) { border-radius: 12px !important; }

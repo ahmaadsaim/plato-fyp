@@ -23,6 +23,7 @@ import { SalesView } from "./SalesView";
 import { IntegrationsView } from "./IntegrationsView";
 import { LogoFileButton } from "./LogoFileButton";
 import { PlatoWordmark } from "@/components/ui/PlatoWordmark";
+import { DarkBackdrop, trackCursorGlow } from "@/components/ui/DarkBackdrop";
 import type { ThemeSummary } from "@/lib/theme/types";
 import { rememberStore } from "@/lib/selected-store";
 
@@ -222,23 +223,11 @@ export function DashboardView({
     <div data-dashboard className="min-h-screen bg-[#F6F6F7] text-zinc-900 flex flex-col font-sans selection:bg-lime-500 selection:text-black">
       {/* Top bar: logo, dish search, store and account menu */}
       <header
-        onPointerMove={(e) => {
-          const box = e.currentTarget.getBoundingClientRect();
-          e.currentTarget.style.setProperty("--glow-x", `${e.clientX - box.left}px`);
-          e.currentTarget.style.setProperty("--glow-y", `${e.clientY - box.top}px`);
-        }}
-        className="group/header sticky top-0 z-40 w-full h-16 px-5 sm:px-10 lg:px-16 grid grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[1fr_minmax(0,34rem)_1fr] items-center gap-3 sm:gap-4"
+        onPointerMove={trackCursorGlow}
+        className="group/glow sticky top-0 z-40 w-full h-16 px-5 sm:px-10 lg:px-16 grid grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[1fr_minmax(0,34rem)_1fr] items-center gap-3 sm:gap-4"
       >
-        {/* Dark background that hangs 1rem below the bar, masked into two inward-curving corners */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 -bottom-4 -z-20 bg-[radial-gradient(60%_220%_at_8%_0%,rgba(132,204,22,0.20),transparent_70%),radial-gradient(50%_200%_at_95%_100%,rgba(132,204,22,0.12),transparent_70%),linear-gradient(110deg,#09090b_0%,#1c1c21_50%,#0f140a_100%)] [mask:linear-gradient(#000,#000)_top/100%_4rem_no-repeat,radial-gradient(circle_at_100%_100%,transparent_calc(1rem-0.5px),#000_1rem)_left_bottom/1rem_1rem_no-repeat,radial-gradient(circle_at_0_100%,transparent_calc(1rem-0.5px),#000_1rem)_right_bottom/1rem_1rem_no-repeat]"
-        />
-        {/* A faint light that follows the cursor */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 opacity-0 transition-opacity duration-300 group-hover/header:opacity-100 bg-[radial-gradient(160px_circle_at_var(--glow-x,50%)_var(--glow-y,50%),rgba(255,255,255,0.07),transparent_100%)]"
-        />
+        {/* Dark bar with curved corners below, and a faint light that follows the cursor */}
+        <DarkBackdrop bar />
         <button
           type="button"
           data-texture-disabled
