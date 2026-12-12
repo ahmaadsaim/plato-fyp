@@ -10,10 +10,8 @@ import {
   Palette,
   Clock,
   Globe,
-  Search,
   ExternalLink,
   Plus,
-  LogOut,
   ChevronDown,
   Sparkles,
   ArrowRight,
@@ -22,9 +20,9 @@ import {
 } from "lucide-react";
 import type { User } from "@/lib/auth";
 import type { Tenant } from "@/lib/tenant";
-import { SignOutForm } from "@/components/platform/auth/SignOutForm";
 import { createTenantAction } from "@/app/actions/tenant";
-import { StoreSwitcher } from "./StoreSwitcher";
+import { AccountMenu } from "./AccountMenu";
+import { ProductSearch } from "./ProductSearch";
 import { NewRestaurantOnboarding } from "./NewRestaurantOnboarding";
 import { RestaurantListCard } from "./RestaurantListCard";
 import { GeneralSettingsView } from "./GeneralSettingsView";
@@ -32,6 +30,9 @@ import { RestaurantMenuCustomizationView } from "./RestaurantMenuCustomizationVi
 import { RestaurantThemeCustomizationView } from "./RestaurantThemeCustomizationView";
 import { RestaurantDetailsView } from "./RestaurantDetailsView";
 import { DeleteRestaurantModal } from "./DeleteRestaurantModal";
+import { ThemePicker } from "./ThemePicker";
+import { PlatoWordmark } from "@/components/ui/PlatoWordmark";
+import type { ThemeSummary } from "@/lib/theme/types";
 
 export type DashboardTab =
   | "home"
@@ -44,6 +45,7 @@ export type DashboardTab =
 interface DashboardViewProps {
   user: User;
   initialTenants: Tenant[];
+  themes: ThemeSummary[];
   platformDomain: string;
   platformProtocol: "http" | "https";
 }
@@ -51,6 +53,7 @@ interface DashboardViewProps {
 export function DashboardView({
   user,
   initialTenants,
+  themes,
   platformDomain,
   platformProtocol,
 }: DashboardViewProps) {
@@ -61,6 +64,9 @@ export function DashboardView({
 
   // Active navigation view state
   const [activeTab, setActiveTab] = useState<DashboardTab>("home");
+
+  // A dish picked in the header search, for the menu screen to open in its editor
+  const [editRequest, setEditRequest] = useState<{ itemId: string; nonce: number } | null>(null);
 
   // Track which restaurant accordions are expanded in the sidebar
   const [expandedTenants, setExpandedTenants] = useState<Record<string, boolean>>(() => {
@@ -161,95 +167,57 @@ export function DashboardView({
 
   return (
     <div className="min-h-screen bg-[#F6F6F7] text-zinc-900 flex flex-col font-sans selection:bg-lime-500 selection:text-black">
-      {/* Top App Command Bar (Shopify Polaris Header) */}
-      <header className="sticky top-0 z-40 w-full h-14 border-b border-zinc-200 bg-white px-4 flex items-center justify-between gap-4 shadow-2xs">
-        {/* Left: Brand & Store Switcher */}
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setActiveTab("home")}
-            className="flex items-center gap-2 pr-2 cursor-pointer"
-          >
-            <div className="w-7 h-7 rounded-lg bg-lime-500 text-black flex items-center justify-center font-black text-sm shadow-2xs">
-              P
-            </div>
-            <span className="font-extrabold text-sm tracking-tight text-zinc-900 hidden sm:inline">
-              PLATO
-            </span>
-          </button>
+      {/* Top bar: logo, dish search, store and account menu */}
+      <header
+        onPointerMove={(e) => {
+          const box = e.currentTarget.getBoundingClientRect();
+          e.currentTarget.style.setProperty("--glow-x", `${e.clientX - box.left}px`);
+          e.currentTarget.style.setProperty("--glow-y", `${e.clientY - box.top}px`);
+        }}
+        className="group/header relative z-40 w-full h-16 px-5 sm:px-10 lg:px-16 grid grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[1fr_minmax(0,34rem)_1fr] items-center gap-3 sm:gap-4"
+      >
+        {/* Dark background that hangs 1rem below the bar, masked into two inward-curving corners */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 -bottom-4 -z-20 bg-[radial-gradient(60%_220%_at_8%_0%,rgba(132,204,22,0.20),transparent_70%),radial-gradient(50%_200%_at_95%_100%,rgba(132,204,22,0.12),transparent_70%),linear-gradient(110deg,#09090b_0%,#1c1c21_50%,#0f140a_100%)] [mask:linear-gradient(#000,#000)_top/100%_4rem_no-repeat,radial-gradient(circle_at_100%_100%,transparent_calc(1rem-0.5px),#000_1rem)_left_bottom/1rem_1rem_no-repeat,radial-gradient(circle_at_0_100%,transparent_calc(1rem-0.5px),#000_1rem)_right_bottom/1rem_1rem_no-repeat]"
+        />
+        {/* A faint light that follows the cursor */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -z-10 opacity-0 transition-opacity duration-300 group-hover/header:opacity-100 bg-[radial-gradient(160px_circle_at_var(--glow-x,50%)_var(--glow-y,50%),rgba(255,255,255,0.07),transparent_100%)]"
+        />
+        <button
+          type="button"
+          data-texture-disabled
+          onClick={() => setActiveTab("home")}
+          className="justify-self-start rounded-lg cursor-pointer"
+        >
+          <PlatoWordmark className="h-8 w-auto text-lime-400" />
+        </button>
 
-          <div className="hidden sm:block h-5 w-[1px] bg-zinc-200" />
+        <ProductSearch
+          tenant={selectedTenant}
+          onSelectProduct={(itemId) => {
+            if (!selectedTenant) return;
+            setEditRequest((previous) => ({ itemId, nonce: (previous?.nonce ?? 0) + 1 }));
+            handleSelectRestaurantTab(selectedTenant, "restaurant-menu");
+          }}
+        />
 
-          {/* Store Switcher */}
-          <StoreSwitcher
+        <div className="justify-self-end">
+          <AccountMenu
+            user={user}
             tenants={tenants}
             selectedTenant={selectedTenant}
             onSelectTenant={(t) => {
+              setEditRequest(null);
               setSelectedTenant(t);
-              if (t) {
-                setExpandedTenants((prev) => ({ ...prev, [t.id]: true }));
-              }
+              setExpandedTenants((prev) => ({ ...prev, [t.id]: true }));
             }}
             onOpenCreate={() => setShowCreateModal(true)}
             platformDomain={platformDomain}
             platformProtocol={platformProtocol}
           />
-        </div>
-
-        {/* Center: Search Command Bar */}
-        <div className="flex-1 max-w-md hidden md:block">
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
-            <input
-              type="text"
-              placeholder="Search dishes, settings, restaurants... (⌘K)"
-              className="w-full pl-9 pr-4 py-1.5 rounded-lg bg-zinc-50 border border-zinc-200 text-xs text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-lime-500 focus:bg-white transition-colors"
-            />
-          </div>
-        </div>
-
-        {/* Right: Actions, Store Link & User */}
-        <div className="flex items-center gap-2 sm:gap-3">
-          {activeUrl ? (
-            <a
-              href={activeUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-zinc-200 hover:border-zinc-300 text-xs font-semibold text-zinc-800 transition-colors shadow-2xs"
-            >
-              <span className="hidden sm:inline">Live Store</span>
-              <ExternalLink className="w-3.5 h-3.5 text-lime-700" />
-            </a>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setShowCreateModal(true)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-lime-500 hover:bg-lime-400 text-black font-bold text-xs transition-colors cursor-pointer shadow-xs"
-            >
-              <Plus className="w-3 h-3" />
-              <span>Add Store</span>
-            </button>
-          )}
-
-          <div className="h-5 w-[1px] bg-zinc-200 hidden sm:block" />
-
-          {/* User Profile & Logout */}
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-full bg-zinc-100 border border-zinc-200 flex items-center justify-center text-xs font-bold text-zinc-800 uppercase">
-              {user.name ? user.name[0] : "U"}
-            </div>
-            <div className="hidden lg:block text-left text-xs leading-none">
-              <p className="font-semibold text-zinc-900">{user.name}</p>
-              <p className="text-[10px] text-zinc-500 font-mono mt-0.5">{user.email}</p>
-            </div>
-
-            <SignOutForm
-              size="icon-sm"
-              className="rounded-lg"
-            >
-              <LogOut className="w-4 h-4" />
-            </SignOutForm>
-          </div>
         </div>
       </header>
 
@@ -617,6 +585,7 @@ export function DashboardView({
 
               {/* Sole Primary Feature: New Restaurant Onboarding */}
               <NewRestaurantOnboarding
+                themes={themes}
                 onTenantCreated={handleTenantCreatedFromGuide}
                 onNavigateToTab={handleSelectRestaurantTab}
                 platformDomain={platformDomain}
@@ -673,6 +642,9 @@ export function DashboardView({
             <>
               {selectedTenant ? (
                 <RestaurantMenuCustomizationView
+                  key={selectedTenant.id}
+                  editRequest={editRequest}
+                  onEditRequestHandled={() => setEditRequest(null)}
                   tenant={selectedTenant}
                   allTenants={tenants}
                   onSelectTenant={(t) => setSelectedTenant(t)}
@@ -701,6 +673,8 @@ export function DashboardView({
             <>
               {selectedTenant ? (
                 <RestaurantThemeCustomizationView
+                  key={selectedTenant.id}
+                  themes={themes}
                   tenant={selectedTenant}
                   platformDomain={platformDomain}
                   platformProtocol={platformProtocol}
@@ -798,23 +772,8 @@ export function DashboardView({
               </div>
 
               <div>
-                <label htmlFor="modal-tenant-theme" className="block text-xs font-medium text-zinc-700 mb-1.5">
-                  Theme / Template
-                </label>
-                <select
-                  id="modal-tenant-theme"
-                  value={newTenantThemeId}
-                  onChange={(e) => setNewTenantThemeId(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-zinc-300 text-zinc-900 text-xs focus:outline-none focus:border-lime-500 transition-colors"
-                >
-                  <option value="modern">Modern</option>
-                  <option value="burger-craft">Burger Craft</option>
-                  <option value="pizza-artisan">Pizza Artisan</option>
-                  <option value="plato-lime">Plato Lime</option>
-                  <option value="dark-modern">Dark Modern</option>
-                  <option value="warm-bistro">Warm Bistro</option>
-                  <option value="terracotta">Terracotta</option>
-                </select>
+                <span className="block text-xs font-medium text-zinc-700 mb-1.5">Theme / Template</span>
+                <ThemePicker themes={themes} value={newTenantThemeId} onChange={setNewTenantThemeId} />
               </div>
 
               {nameInput.trim() && (

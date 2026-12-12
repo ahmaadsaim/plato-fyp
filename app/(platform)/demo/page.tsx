@@ -13,6 +13,7 @@ import {
   Eye,
 } from "lucide-react";
 import { getAvailableThemes } from "@/lib/theme/repository";
+import { PlatoWordmark } from "@/components/ui/PlatoWordmark";
 
 export const dynamic = "force-dynamic";
 
@@ -27,12 +28,7 @@ export default async function DemoThemesPage() {
       <header className="sticky top-0 z-40 w-full h-14 border-b border-zinc-200 bg-white px-4 sm:px-6 flex items-center justify-between gap-4 shadow-2xs">
         <div className="flex items-center gap-3">
           <Link href="/dashboard" className="flex items-center gap-2 pr-2">
-            <div className="w-7 h-7 rounded-lg bg-lime-500 text-black flex items-center justify-center font-black text-sm shadow-2xs">
-              P
-            </div>
-            <span className="font-extrabold text-sm tracking-tight text-zinc-900">
-              PLATO
-            </span>
+            <PlatoWordmark className="h-8 w-auto text-lime-500" />
           </Link>
 
           <div className="hidden sm:block h-5 w-[1px] bg-zinc-200" />

@@ -40,6 +40,7 @@ export function CategoryCard({
             src={category.image}
             alt={category.name}
             fill
+            unoptimized
             sizes="96px"
             className="object-cover transition-transform duration-500 group-hover:scale-110"
           />

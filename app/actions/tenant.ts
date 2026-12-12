@@ -5,6 +5,9 @@ import { requireUser } from "@/lib/auth";
 import { getTenantUrl } from "@/lib/platform";
 import { createTenantForUser, getTenantBySlugForUser, normalizeThemeSource, updateTenantTheme } from "@/lib/tenant/repository";
 import { getTenantCustomization, saveTenantCustomization } from "@/lib/store-config";
+import { getStoreMenu, getStoreProfile, saveStoreMenu, StoreValidationError } from "@/lib/store/repository";
+import type { StoreMenu } from "@/lib/store/types";
+import { demoCategories, demoProducts } from "@/storefront/demo/demoData";
 
 export interface TenantActionState {
   error?: string;
@@ -16,23 +19,6 @@ export interface TenantActionState {
     url: string;
   };
 }
-
-type StoreMenuProduct = {
-  id: string | number;
-  name: string;
-  description: string;
-  price: number;
-  category: string | number;
-  image: string;
-  isAvailable?: boolean;
-  badge?: string;
-  dietary?: string[];
-};
-
-type StoreMenuCategory = {
-  id: string | number;
-  name: string;
-};
 
 export async function createTenantAction(
   _prevState: TenantActionState | null,
@@ -123,8 +109,7 @@ export async function saveTenantCustomizationAction(
     theme?: string;
     themeId?: string;
     themeSource?: string;
-    menuProducts?: StoreMenuProduct[];
-    menuCategories?: StoreMenuCategory[];
+    deliveryFee?: number;
   }
 ) {
   try {
@@ -155,7 +140,68 @@ export async function saveTenantCustomizationAction(
     return { success: true };
   } catch (err) {
     console.error("[saveTenantCustomizationAction] Error:", err);
+    if (err instanceof StoreValidationError) {
+      return { success: false, error: err.message };
+    }
     return { success: false, error: "Failed to save customization." };
+  }
+}
+
+/** The owner's menu. Until one is saved, the sample dishes the storefront is showing. */
+export async function getStoreMenuAction(slug: string) {
+  const user = await requireUser();
+  const tenant = await getTenantBySlugForUser(slug, user.id);
+  if (!tenant) return null;
+
+  const [menu, profile] = await Promise.all([getStoreMenu(tenant.id), getStoreProfile(tenant.id)]);
+  // Without a profile the database is unreachable: do not offer samples that could overwrite a real menu.
+  if (!profile) return null;
+
+  return {
+    isSample: !menu,
+    currencySymbol: profile.currencySymbol,
+    categories: (menu?.categories ?? demoCategories).map((c) => c.name),
+    items:
+      menu?.items ??
+      demoProducts.map((p) => ({
+        id: p.id,
+        name: p.name,
+        description: p.description,
+        price: p.price,
+        category: demoCategories.find((c) => c.id === p.categoryId)?.name ?? "",
+        image: p.image,
+        isAvailable: p.available !== false,
+        badge: p.badge,
+        dietary: p.dietary,
+      })),
+  };
+}
+
+export async function saveStoreMenuAction(slug: string, menu: StoreMenu) {
+  try {
+    const user = await requireUser();
+    const tenant = await getTenantBySlugForUser(slug, user.id);
+    if (!tenant) {
+      return { success: false as const, error: "Tenant not found or not owned by this user." };
+    }
+
+    await saveStoreMenu(tenant.id, menu);
+    revalidatePath("/dashboard");
+    revalidatePath("/", "layout");
+
+    // Send back the stored rows so new dishes pick up their database IDs.
+    const saved = await getStoreMenu(tenant.id);
+    // Never answer with an empty list: the next change would save it over the real menu.
+    if (!saved) {
+      return { success: false as const, error: "Saved, but the menu could not be reloaded. Refresh the page." };
+    }
+    return { success: true as const, items: saved.items };
+  } catch (err) {
+    if (err instanceof StoreValidationError) {
+      return { success: false as const, error: err.message };
+    }
+    console.error("[saveStoreMenuAction] Error:", err);
+    return { success: false as const, error: "Failed to save the menu." };
   }
 }
 
