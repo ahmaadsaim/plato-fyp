@@ -62,7 +62,7 @@ function Navbar({ settings, restaurant }: SectionComponentProps<NavbarSettings>)
 function Hero({ settings = {}, restaurant }: Props) {
   return (
     <section className="relative flex min-h-[36rem] items-center justify-center px-6 py-24 text-center text-white" style={{ fontFamily: bodyFont }}>
-      <Photo eager src={settings.image} alt={restaurant.name} sizes="100vw" />
+      <Photo eager edit="image" src={settings.image} alt={restaurant.name} sizes="100vw" />
       <div className="absolute inset-0 bg-black/60" />
       <div className="relative max-w-3xl">
         <p className={caps}><T field="badge">{settings.badge ?? "Seasonal tasting kitchen"}</T></p>
@@ -157,7 +157,7 @@ function Promo({ settings = {} }: Props) {
   return (
     <section id="promo-section" className="scroll-mt-32" style={{ background: c.bg, color: c.text, fontFamily: bodyFont }}>
       <div className="grid md:grid-cols-2">
-        <div className="relative min-h-96"><Photo src={settings.bannerImage} alt="" sizes="(max-width: 768px) 100vw, 50vw" /></div>
+        <div className="relative min-h-96"><Photo edit="bannerImage" src={settings.bannerImage} alt="" sizes="(max-width: 768px) 100vw, 50vw" /></div>
         <div className="flex flex-col items-center justify-center px-8 py-16 text-center" style={{ background: c.secondary, color: c.bg }}>
           <p className={caps}><T field="eyebrow">{settings.eyebrow ?? "An invitation"}</T></p>
           <h2 className="mt-5 max-w-sm text-4xl leading-tight" style={serif}><T field="headline">{settings.headline ?? "A glass on the house"}</T></h2>

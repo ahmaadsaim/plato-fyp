@@ -12,6 +12,14 @@ const EDIT_STYLES = `
 [data-edit]:focus { outline: 2px solid #3b82f6; }
 `;
 
+/** The picture under the pointer that the owner may swap, unless text or a button is on top of it. */
+function pictureAt(x: number, y: number): HTMLElement | null {
+  const stack = document.elementsFromPoint(x, y) as HTMLElement[];
+  const top = stack[0];
+  if (!top || top.closest("[data-edit], a, button, input")) return null;
+  return stack.find((element) => element.dataset?.editImage) ?? null;
+}
+
 const toEditor = (message: object) => window.parent.postMessage(message, window.location.origin);
 
 /** Renders the storefront for the theme editor in the parent window: shows its drafts, reports clicked text. */
@@ -27,6 +35,8 @@ export function StorefrontPreview({
   const [data, setData] = useState(initialData);
   const [selected, setSelected] = useState<string | null>(null);
   const [typing, setTyping] = useState<string | null>(null);
+  /** The swappable picture under the pointer, for the "Change picture" hint. */
+  const [hover, setHover] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
 
   useEffect(() => {
     const receive = (event: MessageEvent) => {
@@ -62,9 +72,24 @@ export function StorefrontPreview({
         e.preventDefault();
         e.stopPropagation();
       }}
+      onMouseMove={(e) => {
+        const picture = pictureAt(e.clientX, e.clientY);
+        const box = picture?.getBoundingClientRect();
+        setHover(box ? { top: box.top, left: box.left, width: box.width, height: box.height } : null);
+      }}
+      onMouseLeave={() => setHover(null)}
       onClickCapture={(e) => {
         const target = e.target as HTMLElement;
         const text = target.closest<HTMLElement>("[data-edit]");
+        if (!text) {
+          const picture = pictureAt(e.clientX, e.clientY);
+          if (picture) {
+            e.preventDefault();
+            e.stopPropagation();
+            toEditor({ type: "plato:image", field: picture.dataset.editImage });
+            return;
+          }
+        }
         if (text) {
           e.preventDefault();
           e.stopPropagation();
@@ -80,6 +105,14 @@ export function StorefrontPreview({
       }}
     >
       <style>{EDIT_STYLES}</style>
+      {hover && (
+        <div
+          aria-hidden="true"
+          style={{ position: "fixed", zIndex: 60, pointerEvents: "none", top: hover.top, left: hover.left, width: hover.width, height: hover.height, outline: "3px solid #3b82f6", outlineOffset: "-3px", background: "rgba(59,130,246,0.14)", display: "flex", alignItems: "center", justifyContent: "center" }}
+        >
+          <span style={{ background: "#18181b", color: "#fff", font: "700 13px system-ui", padding: "8px 14px", borderRadius: 999 }}>Change picture</span>
+        </div>
+      )}
       {selected && (
         <style>{`[data-edit="${selected}"] { outline: 2px solid #3b82f6; }`}</style>
       )}

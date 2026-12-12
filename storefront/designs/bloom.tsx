@@ -78,7 +78,7 @@ function Hero({ settings = {}, restaurant }: Props) {
         <div className="relative mx-auto aspect-[4/5] w-full max-w-sm">
           <div className="absolute inset-0 translate-x-4 translate-y-4 rounded-t-full rounded-b-[2rem]" style={{ background: c.surface }} />
           <div className="absolute inset-0 overflow-hidden rounded-t-full rounded-b-[2rem] shadow-xl">
-            <Photo eager src={settings.image} alt={restaurant.name} sizes="(max-width: 1024px) 100vw, 40vw" />
+            <Photo eager edit="image" src={settings.image} alt={restaurant.name} sizes="(max-width: 1024px) 100vw, 40vw" />
           </div>
           <p className="absolute -left-6 bottom-8 max-w-48 rounded-2xl p-4 text-xs shadow-xl" style={{ background: c.card }}>
             <span className="block text-base" style={soft}><T field="chefTitle">{settings.chefTitle ?? "Today's loaf"}</T></span>
@@ -194,7 +194,7 @@ function Promo({ settings = {} }: Props) {
             <p className="mt-3 text-xs" style={{ color: c.muted }}><T field="expiryText">{settings.expiryText ?? "Weekdays before noon"}</T></p>
           </div>
           <div className="relative mx-auto h-56 w-56 overflow-hidden rounded-full border-8 shadow-xl sm:h-64 sm:w-64" style={{ borderColor: c.card }}>
-            <Photo src={settings.bannerImage} alt="" sizes="256px" />
+            <Photo edit="bannerImage" src={settings.bannerImage} alt="" sizes="256px" />
           </div>
         </div>
       </div>
