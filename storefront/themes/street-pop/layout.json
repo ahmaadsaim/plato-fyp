@@ -1,0 +1,134 @@
+{
+  "themeId": "street-pop",
+  "templates": {
+    "home": "restaurant-home",
+    "product": "restaurant-product",
+    "category": "restaurant-category",
+    "checkout": "restaurant-checkout"
+  },
+  "pages": {
+    "home": [
+      {
+        "id": "navbar-1",
+        "type": "navbar",
+        "settings": {
+          "variant": "street",
+          "announcementText": "Open late \u2605 Cash or card \u2605 Hot off the grill",
+          "ctaText": "Grab a bite",
+          "categoriesLink": "Picks",
+          "menuLink": "Menu",
+          "offersLink": "Deals",
+          "infoLink": "Find us"
+        }
+      },
+      {
+        "id": "hero-1",
+        "type": "hero",
+        "settings": {
+          "variant": "street",
+          "badge": "Straight off the cart",
+          "title": "Big flavour, zero fuss",
+          "subtitle": "Loaded, saucy and wrapped to go.",
+          "primaryButtonText": "I'm hungry",
+          "secondaryButtonText": "What's cooking",
+          "chefTag": "Extra saucy",
+          "image": "https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=1200&q=80"
+        }
+      },
+      {
+        "id": "categories-1",
+        "type": "categories",
+        "settings": {
+          "variant": "street",
+          "title": "Pick your thing"
+        }
+      },
+      {
+        "id": "product-grid-1",
+        "type": "product-grid",
+        "settings": {
+          "variant": "street",
+          "title": "The goods",
+          "subtitle": "Cooked to order, wrapped to go"
+        }
+      },
+      {
+        "id": "promo-1",
+        "type": "promo",
+        "settings": {
+          "variant": "street",
+          "eyebrow": "Psst, a deal",
+          "headline": "Bring a friend, pay less",
+          "subtext": "Say the magic word at checkout.",
+          "promoCode": "POPTWO",
+          "expiryText": "While the grill is on"
+        }
+      },
+      {
+        "id": "footer-1",
+        "type": "footer",
+        "settings": {
+          "variant": "street"
+        }
+      }
+    ],
+    "product": [
+      {
+        "id": "navbar-product",
+        "type": "navbar",
+        "settings": {
+          "variant": "street",
+          "announcementText": "Open late \u2605 Cash or card \u2605 Hot off the grill",
+          "ctaText": "Grab a bite",
+          "categoriesLink": "Picks",
+          "menuLink": "Menu",
+          "offersLink": "Deals",
+          "infoLink": "Find us"
+        }
+      },
+      {
+        "id": "product-detail-1",
+        "type": "product-detail",
+        "settings": {
+          "variant": "street"
+        }
+      },
+      {
+        "id": "footer-product",
+        "type": "footer",
+        "settings": {
+          "variant": "street"
+        }
+      }
+    ],
+    "checkout": [
+      {
+        "id": "navbar-checkout",
+        "type": "navbar",
+        "settings": {
+          "variant": "street",
+          "announcementText": "Open late \u2605 Cash or card \u2605 Hot off the grill",
+          "ctaText": "Grab a bite",
+          "categoriesLink": "Picks",
+          "menuLink": "Menu",
+          "offersLink": "Deals",
+          "infoLink": "Find us"
+        }
+      },
+      {
+        "id": "checkout-1",
+        "type": "checkout",
+        "settings": {
+          "variant": "street"
+        }
+      },
+      {
+        "id": "footer-checkout",
+        "type": "footer",
+        "settings": {
+          "variant": "street"
+        }
+      }
+    ]
+  }
+}

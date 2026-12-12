@@ -86,6 +86,8 @@ export interface ThemeTokens {
   shadows?: ThemeShadowTokens;
   layout?: ThemeLayoutTokens;
   animation?: ThemeAnimationTokens;
+  /** Corner style and heading letters a generated theme asks for. */
+  style?: { shape?: string; headings?: string };
 }
 
 export interface ThemeMetadata {
@@ -145,6 +147,20 @@ export interface ThemeSummary {
   tags?: string[];
   tokens: ThemeTokens;
   templates?: Record<string, string>;
+  /** Set for themes with their own page design, not just their own colours. */
+  design?: string;
+  /** Who made it ("Plato" for built-in themes). */
+  creatorName?: string;
+  visibility?: "public" | "private";
+  /** "platform" for built-in themes, "ai" for ones made from a reference image. */
+  origin?: "platform" | "ai";
+  bestFor?: string;
+  /** How many stores use it. */
+  uses?: number;
+  /** Made by the signed-in owner. */
+  mine?: boolean;
+  /** How many of the quality checks it passed. */
+  checks?: { passed: number; total: number };
 }
 
 export interface PageConfig {

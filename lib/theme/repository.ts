@@ -29,13 +29,36 @@ interface ThemeRow {
   tokens: ThemeTokens;
   layout: ThemeLayoutJson;
   is_active: boolean;
+  created_by: string | null;
+  creator_name: string;
+  visibility: "public" | "private";
+  origin: "platform" | "ai";
+  status: "draft" | "ready";
+  best_for: string;
+  check_report: { passed: number; total: number } | null;
+  uses: number;
 }
 
 // Rows without colours are placeholders that the seed has not filled in yet.
 const SELECT_THEMES = `
-  SELECT id, name, description, version, category, tags, preview_image_url, tokens, layout, is_active
+  SELECT id, name, description, version, category, tags, preview_image_url, tokens, layout, is_active,
+         created_by, creator_name, visibility, origin, status, best_for, check_report,
+         (SELECT COUNT(*)::int FROM tenants WHERE tenants.theme_id = themes.id) AS uses
   FROM themes
   WHERE tokens ? 'colors'`;
+
+/** What a theme card shows besides its look. */
+function themeInfo(row: ThemeRow, userId?: string) {
+  return {
+    creatorName: row.creator_name,
+    visibility: row.visibility,
+    origin: row.origin,
+    bestFor: row.best_for || undefined,
+    uses: row.uses,
+    mine: !!userId && row.created_by === userId,
+    checks: row.check_report ? { passed: row.check_report.passed, total: row.check_report.total } : undefined,
+  };
+}
 
 async function queryThemes(sql: string, params: unknown[] = []): Promise<ThemeRow[]> {
   try {
@@ -74,6 +97,7 @@ function toSummary(theme: ThemeConfig): ThemeSummary {
     tags: theme.metadata?.tags,
     tokens: theme.tokens,
     templates: theme.layout?.templates,
+    design: theme.layout?.pages?.home?.[0]?.settings?.variant as string | undefined,
   };
 }
 
@@ -119,13 +143,24 @@ export async function isValidTheme(themeId: string): Promise<boolean> {
 }
 
 /**
- * Themes an owner can pick from. `is_active = false` hides a theme here
- * while stores already using it keep loading it.
+ * The themes on an owner's own list: everything built in, what they made, what they took from
+ * "Explore themes" and what their stores already use. `is_active = false` hides a built-in theme
+ * here while stores already using it keep loading it. Without an owner: built-in and public ones.
  */
-export async function getAvailableThemes(): Promise<ThemeSummary[]> {
-  const rows = await queryThemes(`${SELECT_THEMES} ORDER BY sort_order, name`);
+export async function getAvailableThemes(userId?: string): Promise<ThemeSummary[]> {
+  const rows = userId
+    ? await queryThemes(
+        `${SELECT_THEMES} AND status = 'ready' AND (
+           (is_active AND origin = 'platform')
+           OR created_by = $1
+           OR id IN (SELECT theme_id FROM user_themes WHERE user_id = $1)
+           OR id IN (SELECT theme_id FROM tenants WHERE user_id = $1)
+         ) ORDER BY sort_order, name`,
+        [userId]
+      )
+    : await queryThemes(`${SELECT_THEMES} AND status = 'ready' AND is_active AND visibility = 'public' ORDER BY sort_order, name`);
   if (rows.length > 0) {
-    return rows.filter((row) => row.is_active).map((row) => toSummary(toThemeConfig(row)));
+    return rows.map((row) => ({ ...toSummary(toThemeConfig(row)), ...themeInfo(row, userId) }));
   }
 
   try {
@@ -138,6 +173,49 @@ export async function getAvailableThemes(): Promise<ThemeSummary[]> {
     console.error("[themeRepository] Error listing available themes:", error);
     return [];
   }
+}
+
+/** Public themes made by owners, most used first. (Built-in themes are already on everyone's list.) */
+export async function getThemeLibrary(userId: string, search = "", limit = 60): Promise<ThemeSummary[]> {
+  const term = `%${search.trim().replace(/[\\%_]/g, "\\$&")}%`;
+  const rows = await queryThemes(
+    `${SELECT_THEMES} AND status = 'ready' AND is_active AND visibility = 'public' AND origin <> 'platform'
+       AND layout #>> '{pages,home,0,settings,variant}' IS NOT NULL
+       AND (name ILIKE $1 OR creator_name ILIKE $1 OR best_for ILIKE $1 OR description ILIKE $1)
+     ORDER BY uses DESC, published_at DESC NULLS LAST, name
+     LIMIT $2`,
+    [term, Math.min(Math.max(limit, 1), 100)]
+  );
+  return rows.map((row) => ({ ...toSummary(toThemeConfig(row)), ...themeInfo(row, userId) }));
+}
+
+/** One theme as the signed-in owner may see it: their own (even a draft) or a public one. */
+export async function getThemeSummary(themeId: string, userId: string): Promise<ThemeSummary | null> {
+  const [row] = await queryThemes(
+    `${SELECT_THEMES} AND id = $2 AND (created_by = $1 OR (status = 'ready' AND (visibility = 'public' OR origin = 'platform')))`,
+    [userId, themeId]
+  );
+  return row ? { ...toSummary(toThemeConfig(row)), ...themeInfo(row, userId) } : null;
+}
+
+/**
+ * Whether this owner may put the theme on a store: built-in and public ones, their own, and
+ * (so a store never gets stuck) the one that store already has.
+ */
+export async function canUseTheme(
+  themeId: string,
+  userId: string,
+  currentThemeId?: string,
+  /** Also accept the owner's own unfinished themes (to preview them). */
+  includeOwnDrafts = false
+): Promise<boolean> {
+  if (!themeId || typeof themeId !== "string") return false;
+  if (themeId === currentThemeId) return isValidTheme(themeId);
+  const rows = await queryThemes(`${SELECT_THEMES} AND id = $2 AND (status = 'ready' OR ($3 AND created_by = $1)) AND (origin = 'platform' OR visibility = 'public' OR created_by = $1)`, [userId, themeId, includeOwnDrafts]);
+  if (rows.length) return true;
+  // No database rows at all (not seeded, or offline): the theme files are all there is.
+  const any = await queryThemes(`${SELECT_THEMES} LIMIT 1`);
+  return any.length === 0 && (await isValidTheme(themeId));
 }
 
 /** Loads the page structure for a theme from its layout. */

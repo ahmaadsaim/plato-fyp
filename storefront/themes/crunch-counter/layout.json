@@ -1,0 +1,138 @@
+{
+  "themeId": "crunch-counter",
+  "templates": {
+    "home": "restaurant-home",
+    "product": "restaurant-product",
+    "category": "restaurant-category",
+    "checkout": "restaurant-checkout"
+  },
+  "pages": {
+    "home": [
+      {
+        "id": "navbar-1",
+        "type": "navbar",
+        "settings": {
+          "variant": "crunch",
+          "announcementText": "\ud83c\udf57 Hot, crisp and ready in 20 minutes",
+          "ctaText": "Start order",
+          "categoriesLink": "Craving",
+          "menuLink": "Menu",
+          "offersLink": "Deals",
+          "infoLink": "Find us"
+        }
+      },
+      {
+        "id": "hero-1",
+        "type": "hero",
+        "settings": {
+          "variant": "crunch",
+          "badge": "New: the double crunch box",
+          "title": "Crispy outside. Juicy inside.",
+          "subtitle": "Hand-breaded all day and fried the moment you order.",
+          "primaryButtonText": "Order now",
+          "secondaryButtonText": "See the menu",
+          "chefTag": "Fresh fried",
+          "image": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=1200&q=80"
+        }
+      },
+      {
+        "id": "categories-1",
+        "type": "categories",
+        "settings": {
+          "variant": "crunch",
+          "title": "What are you craving?"
+        }
+      },
+      {
+        "id": "product-grid-1",
+        "type": "product-grid",
+        "settings": {
+          "variant": "crunch",
+          "title": "The menu",
+          "subtitle": "Made when you order it"
+        }
+      },
+      {
+        "id": "promo-1",
+        "type": "promo",
+        "settings": {
+          "variant": "crunch",
+          "eyebrow": "Today's deal",
+          "headline": "Feed the whole table",
+          "subtext": "Take 20% off family meals with the code below.",
+          "promoCode": "CRUNCH20",
+          "expiryText": "Limited time",
+          "bannerImage": "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=1200&q=80"
+        }
+      },
+      {
+        "id": "footer-1",
+        "type": "footer",
+        "settings": {
+          "variant": "crunch",
+          "caption": "Crisp. Hot. Every time."
+        }
+      }
+    ],
+    "product": [
+      {
+        "id": "navbar-product",
+        "type": "navbar",
+        "settings": {
+          "variant": "crunch",
+          "announcementText": "\ud83c\udf57 Hot, crisp and ready in 20 minutes",
+          "ctaText": "Start order",
+          "categoriesLink": "Craving",
+          "menuLink": "Menu",
+          "offersLink": "Deals",
+          "infoLink": "Find us"
+        }
+      },
+      {
+        "id": "product-detail-1",
+        "type": "product-detail",
+        "settings": {
+          "variant": "crunch"
+        }
+      },
+      {
+        "id": "footer-product",
+        "type": "footer",
+        "settings": {
+          "variant": "crunch",
+          "caption": "Crisp. Hot. Every time."
+        }
+      }
+    ],
+    "checkout": [
+      {
+        "id": "navbar-checkout",
+        "type": "navbar",
+        "settings": {
+          "variant": "crunch",
+          "announcementText": "\ud83c\udf57 Hot, crisp and ready in 20 minutes",
+          "ctaText": "Start order",
+          "categoriesLink": "Craving",
+          "menuLink": "Menu",
+          "offersLink": "Deals",
+          "infoLink": "Find us"
+        }
+      },
+      {
+        "id": "checkout-1",
+        "type": "checkout",
+        "settings": {
+          "variant": "crunch"
+        }
+      },
+      {
+        "id": "footer-checkout",
+        "type": "footer",
+        "settings": {
+          "variant": "crunch",
+          "caption": "Crisp. Hot. Every time."
+        }
+      }
+    ]
+  }
+}

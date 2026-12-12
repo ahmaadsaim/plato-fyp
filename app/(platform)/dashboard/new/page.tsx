@@ -4,6 +4,6 @@ import { CreateRestaurantView } from "@/components/platform/dashboard/CreateRest
 import { getAvailableThemes } from "@/lib/theme/repository";
 
 export default async function CreateRestaurantPage() {
-  await requireUser();
-  return <CreateRestaurantView themes={await getAvailableThemes()} />;
+  const user = await requireUser();
+  return <CreateRestaurantView themes={await getAvailableThemes(user.id)} />;
 }

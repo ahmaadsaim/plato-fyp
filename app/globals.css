@@ -44,29 +44,10 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
-/* Shared fine texture for all feature buttons. Existing per-button classes and
-   inline styles continue to control their color, dimensions, and layout. */
+/* Buttons are flat: no line texture on top of them. */
 :where(button:not([data-texture-disabled]), a.texture-button) {
   position: relative;
   isolation: isolate;
-}
-
-button:not([data-texture-disabled])::before,
-a.texture-button::before {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  border-radius: inherit;
-  background-image: repeating-linear-gradient(
-    135deg,
-    rgb(255 255 255 / 36%) 0,
-    rgb(255 255 255 / 36%) 1px,
-    transparent 1px,
-    transparent 5px
-  );
-  content: "";
-  opacity: 0.22;
-  pointer-events: none;
 }
 
 button:not([data-texture-disabled]):focus-visible,
@@ -164,3 +145,16 @@ a.texture-button:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .plato-pen { animation: none; stroke-dasharray: none; }
 }
+
+/* Dashboard: no rubber-band bounce past the top or bottom, so the pinned header never moves. */
+html:has([data-dashboard]),
+html:has([data-dashboard]) body {
+  overscroll-behavior: none;
+}
+
+/* Looks a generated theme can ask for on top of its design. Only boxes and buttons change, never round pictures. */
+#theme-root[data-shape="sharp"] [class*="rounded"]:not([class*="full"]) { border-radius: 2px !important; }
+#theme-root[data-shape="soft"] [class*="rounded"]:not([class*="full"]) { border-radius: 12px !important; }
+#theme-root[data-shape="round"] [class*="rounded"]:not([class*="full"]) { border-radius: 28px !important; }
+#theme-root[data-headings="upper"] :is(h1, h2, h3) { text-transform: uppercase !important; }
+#theme-root[data-headings="normal"] :is(h1, h2, h3) { text-transform: none !important; }

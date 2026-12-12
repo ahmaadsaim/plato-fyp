@@ -1,0 +1,7 @@
+{
+  "id": "street-pop",
+  "name": "Street Pop",
+  "description": "A loud street-food stall: running ticker, thick outlines, hard shadows and stickers.",
+  "tokens": "tokens.json",
+  "layout": "layout.json"
+}

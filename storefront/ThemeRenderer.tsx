@@ -1,5 +1,6 @@
 "use client";
 
+import type { TrackedOrder } from "@/lib/orders/track";
 import React, { useMemo } from "react";
 import type {
   ThemeConfig,
@@ -12,6 +13,8 @@ import type {
 import { resolveThemeCssVariables } from "@/lib/theme/resolveTokens";
 import { HomeTemplate } from "./templates/HomeTemplate";
 import { ClassicHomeTemplate } from "./templates/ClassicHomeTemplate";
+import { fontVariables } from "./designs/fonts";
+import { PageProvider } from "./PageContext";
 
 export interface ThemeRendererProps {
   theme: ThemeConfig;
@@ -20,7 +23,30 @@ export interface ThemeRendererProps {
   products: ProductData[];
   categories: CategoryData[];
   className?: string;
+  /** The dish shown when `page` is "product". */
+  productId?: string;
+  /** The order shown on the tracking page. */
+  track?: TrackedOrder;
 }
+
+/** Pages a theme's layout does not describe still get a top bar, their content and a footer. */
+const FALLBACK_PAGES: Record<string, SectionConfig[]> = {
+  product: [
+    { id: "navbar-1", type: "navbar" },
+    { id: "product-detail-1", type: "product-detail" },
+    { id: "footer-1", type: "footer" },
+  ],
+  checkout: [
+    { id: "navbar-1", type: "navbar" },
+    { id: "checkout-1", type: "checkout" },
+    { id: "footer-1", type: "footer" },
+  ],
+  track: [
+    { id: "navbar-1", type: "navbar" },
+    { id: "track-1", type: "track" },
+    { id: "footer-1", type: "footer" },
+  ],
+};
 
 /**
  * THE SINGLE UNIFIED THEMERENDERER.
@@ -39,6 +65,8 @@ export function ThemeRenderer({
   products,
   categories,
   className = "",
+  productId,
+  track,
 }: ThemeRendererProps) {
   // 1. Resolve tokens into CSS custom properties
   const cssVariables = useMemo(() => {
@@ -54,7 +82,11 @@ export function ThemeRenderer({
       };
     }
     const key = page || "home";
-    const resolvedSections = theme.layout?.pages?.[key] || [];
+    // The tracking page is drawn like the checkout of the same design.
+    const fromCheckout = key === "track"
+      ? theme.layout?.pages?.checkout?.map((section) => (section.type === "checkout" ? { ...section, id: "track-1", type: "track" } : section))
+      : undefined;
+    const resolvedSections = theme.layout?.pages?.[key] || fromCheckout || FALLBACK_PAGES[key] || [];
     return {
       pageKey: key,
       sections: resolvedSections,
@@ -85,10 +117,12 @@ export function ThemeRenderer({
   return (
     <div
       id="theme-root"
+      data-shape={theme.tokens.style?.shape}
+      data-headings={theme.tokens.style?.headings}
       style={cssVariables}
-      className={`theme-container min-h-screen w-full transition-colors duration-300 ${className}`}
+      className={`theme-container ${fontVariables} min-h-screen w-full transition-colors duration-300 ${className}`}
     >
-      {renderTemplate(sections)}
+      <PageProvider value={{ page: pageKey, productId, track }}>{renderTemplate(sections)}</PageProvider>
     </div>
   );
 }

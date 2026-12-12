@@ -92,21 +92,16 @@ export function mergeTheme(
     }
 
     // If layout has section-level setting overrides (e.g. overrides.layout.home.hero)
+    // Reworded text applies wherever that section appears (the top bar is on every page).
     if (overrideLayout.home && typeof overrideLayout.home === "object") {
-      const homeSections = [...(mergedPages.home || [])];
-      Object.entries(overrideLayout.home).forEach(([sectionType, customSettings]) => {
-        const secIndex = homeSections.findIndex((s) => s.type === sectionType);
-        if (secIndex !== -1 && typeof customSettings === "object" && customSettings !== null) {
-          homeSections[secIndex] = {
-            ...homeSections[secIndex],
-            settings: {
-              ...(homeSections[secIndex].settings || {}),
-              ...(customSettings as Record<string, unknown>),
-            },
-          };
-        }
-      });
-      mergedPages.home = homeSections;
+      const changes = Object.entries(overrideLayout.home);
+      for (const [pageName, sections] of Object.entries(mergedPages)) {
+        mergedPages[pageName] = sections.map((section) => {
+          const custom = changes.find(([sectionType]) => sectionType === section.type)?.[1];
+          if (typeof custom !== "object" || custom === null) return section;
+          return { ...section, settings: { ...(section.settings || {}), ...(custom as Record<string, unknown>) } };
+        });
+      }
     }
 
     mergedLayout = {

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import Image from "next/image";
+import Image from "@/components/ui/MediaImage";
 import type { ProductData } from "@/lib/theme/types";
 import { formatPrice } from "@/lib/theme/resolveData";
 import { Badge } from "@/components/ui/Badge";

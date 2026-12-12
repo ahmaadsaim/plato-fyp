@@ -4,10 +4,14 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { getTenantUrl } from "@/lib/platform";
 import { createTenantForUser, getTenantBySlugForUser, normalizeThemeSource, updateTenantTheme } from "@/lib/tenant/repository";
-import { getTenantCustomization, saveTenantCustomization } from "@/lib/store-config";
+import { getTenantCustomization, saveTenantCustomization, type ThemeDraft } from "@/lib/store-config";
+import { getStorefrontData } from "@/storefront/data/storefrontData";
 import { getStoreMenu, getStoreProfile, saveStoreMenu, StoreValidationError } from "@/lib/store/repository";
 import type { StoreMenu } from "@/lib/store/types";
 import { demoCategories, demoProducts } from "@/storefront/demo/demoData";
+import { deleteImageFiles, listImageFiles } from "@/lib/media/repository";
+import { canUseTheme } from "@/lib/theme/repository";
+import { rememberTheme } from "@/lib/theme/custom";
 
 export interface TenantActionState {
   error?: string;
@@ -31,6 +35,10 @@ export async function createTenantAction(
 
   if (!name) {
     return { error: "Restaurant name is required." };
+  }
+
+  if (rawThemeId !== "modern" && !(await canUseTheme(rawThemeId, user.id))) {
+    return { error: "That theme is not available to you." };
   }
 
   try {
@@ -73,9 +81,15 @@ export async function updateTenantThemeAction(
       return { success: false, error: "Tenant not found or not owned by this user." };
     }
 
+    if (!(await canUseTheme(themeId, user.id, tenant.theme_id))) {
+      return { success: false, error: "That theme is not available to you." };
+    }
+
     await updateTenantTheme(slug, themeId, user.id, normalizeThemeSource("LOCAL"));
     await saveTenantCustomization(slug, { themeId, theme: themeId, themeSource: "LOCAL" });
 
+    // A theme taken from "Explore themes" now stays on the owner's own list.
+    await rememberTheme(user.id, themeId);
     revalidatePath("/dashboard");
     revalidatePath("/");
     revalidatePath("/", "layout");
@@ -91,12 +105,14 @@ export async function saveTenantCustomizationAction(
   data: {
     name?: string;
     logo?: string;
+    logoId?: string;
     currency?: string;
     cuisine?: string;
     phone?: string;
     address?: string;
     hours?: string;
     headline?: string;
+    content?: ThemeDraft["content"];
     primaryColor?: string;
     secondaryColor?: string;
     buttonColor?: string;
@@ -121,10 +137,8 @@ export async function saveTenantCustomizationAction(
 
     const selectedTheme = data.themeId || data.theme || tenant.theme_id || "modern";
     if (selectedTheme) {
-      const { isValidTheme } = await import("@/lib/theme/repository");
-      const valid = await isValidTheme(selectedTheme);
-      if (!valid) {
-        return { success: false, error: `Invalid theme ID "${selectedTheme}". Theme does not exist.` };
+      if (!(await canUseTheme(selectedTheme, user.id, tenant.theme_id))) {
+        return { success: false, error: "That theme is not available to you." };
       }
     }
 
@@ -134,6 +148,8 @@ export async function saveTenantCustomizationAction(
       theme: selectedTheme,
       themeSource: normalizeThemeSource(data.themeSource || "LOCAL"),
     });
+    // A theme taken from "Explore themes" now stays on the owner's own list.
+    await rememberTheme(user.id, selectedTheme);
     revalidatePath("/dashboard");
     revalidatePath("/");
     revalidatePath("/", "layout");
@@ -205,6 +221,25 @@ export async function saveStoreMenuAction(slug: string, menu: StoreMenu) {
   }
 }
 
+/** The website as it would look with these unsaved theme settings. Writes nothing. */
+export async function previewStorefrontAction(slug: string, draft: ThemeDraft) {
+  try {
+    const user = await requireUser();
+    const tenant = await getTenantBySlugForUser(slug, user.id);
+    if (!tenant) return { success: false as const, error: "Tenant not found or not owned by this user." };
+
+    if (!(await canUseTheme(draft.themeId, user.id, tenant.theme_id, true))) {
+      return { success: false as const, error: "That theme is not available to you." };
+    }
+
+    const data = await getStorefrontData(tenant.id, tenant.slug, tenant.name, draft.themeId, draft);
+    return { success: true as const, data };
+  } catch (err) {
+    console.error("[previewStorefrontAction] Error:", err);
+    return { success: false as const, error: "The preview could not be updated." };
+  }
+}
+
 export async function getTenantCustomizationAction(slug: string) {
   try {
     const user = await requireUser();
@@ -251,7 +286,9 @@ export async function deleteTenantAction(
 
   try {
     const { deleteTenantBySlug } = await import("@/lib/tenant/repository");
-    await deleteTenantBySlug(slug, user.id);
+    const imageFiles = await listImageFiles(tenant.id);
+    // Only once the store is really gone, so a failed delete never loses its pictures.
+    if (await deleteTenantBySlug(slug, user.id)) await deleteImageFiles(imageFiles);
   } catch (err) {
     console.warn("[deleteTenantAction] DB delete warning:", err);
   }

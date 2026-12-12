@@ -7,7 +7,7 @@ import type {
   CategoryData,
   ThemeConfig,
 } from "@/lib/theme/types";
-import { getTenantCustomization } from "@/lib/store-config";
+import { applyThemeDraft, getTenantCustomization, type ThemeDraft } from "@/lib/store-config";
 import { getStoreMenu, getStoreProfile } from "@/lib/store/repository";
 import { demoRestaurant, demoProducts, demoCategories } from "@/storefront/demo/demoData";
 import type { StoreConfig, Product, Category } from "@/storefront/types/store";
@@ -17,11 +17,14 @@ export async function getStorefrontData(
   tenantId: string,
   tenantSlug?: string,
   tenantName?: string,
-  themeOverride?: string
+  themeOverride?: string,
+  /** Unsaved theme editor settings, for the preview. */
+  draft?: ThemeDraft
 ): Promise<StorefrontData> {
   const slug = (tenantSlug || tenantId).toLowerCase();
 
-  const custom = await getTenantCustomization(slug);
+  const stored = await getTenantCustomization(slug);
+  const custom = draft ? applyThemeDraft(stored, draft) : stored;
   const selectedThemeId = themeOverride || custom?.themeId || custom?.theme || "modern";
 
   let baseTheme: ThemeConfig;

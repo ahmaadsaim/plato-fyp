@@ -1,6 +1,6 @@
 'use client'
 
-import Image from 'next/image'
+import Image from '@/components/ui/MediaImage'
 import { MapPin, Phone, Mail, Clock } from 'lucide-react'
 import { useStore } from '../context/StoreContext'
 

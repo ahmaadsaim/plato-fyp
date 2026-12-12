@@ -1,12 +1,14 @@
 'use client'
 
 import { X, Trash2, Minus, Plus, ShoppingBag } from 'lucide-react'
-import Image from 'next/image'
+import Image from '@/components/ui/MediaImage'
 import { useRouter } from 'next/navigation'
 import { useStore } from '../context/StoreContext'
+import { useStoreHref } from '../PageContext'
 
 export default function CartSidebar() {
   const router = useRouter()
+  const href = useStoreHref()
   const {
     config,
     cartItems,
@@ -28,7 +30,7 @@ export default function CartSidebar() {
 
   const handleCheckout = () => {
     setCartOpen(false)
-    router.push('/checkout')
+    router.push(href('/checkout'))
   }
 
   return (

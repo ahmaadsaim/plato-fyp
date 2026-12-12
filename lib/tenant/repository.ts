@@ -1,5 +1,7 @@
 import { query, queryOne } from "@/lib/db";
 import { isValidTheme } from "@/lib/theme/repository";
+import { saveStoreMenu } from "@/lib/store/repository";
+import { demoCategories, demoProducts } from "@/storefront/demo/demoData";
 import type { Tenant } from "./resolveTenant";
 
 export type ThemeSource = "LOCAL" | "DATABASE";
@@ -52,6 +54,31 @@ export function normalizeThemeSource(value?: string | null): ThemeSource {
   return normalized === "DATABASE" ? "DATABASE" : "LOCAL";
 }
 
+/**
+ * A new store starts with a few sample dishes, saved as real ones, so the owner sees a full menu at once
+ * and can change or delete them. A failure here must never stop the store from being created.
+ */
+async function addSampleMenu(tenantId: string) {
+  try {
+    await saveStoreMenu(tenantId, {
+      categories: demoCategories.map((category) => category.name),
+      items: demoProducts.map((product) => ({
+        id: `sample-${product.id}`,
+        name: product.name,
+        description: product.description,
+        price: product.price,
+        category: demoCategories.find((category) => category.id === product.categoryId)?.name ?? "",
+        image: product.image ?? "",
+        isAvailable: product.available !== false,
+        badge: product.badge,
+        dietary: product.dietary,
+      })),
+    });
+  } catch (error) {
+    console.error("[tenant] sample menu not added:", (error as Error).message);
+  }
+}
+
 export async function createTenantForUser(
   userId: string,
   name: string,
@@ -75,6 +102,7 @@ export async function createTenantForUser(
 
   if (tenant) {
     await ensureTenantThemeOverride(tenant.id);
+    await addSampleMenu(tenant.id);
   }
 
   return hydrateTenant(tenant);

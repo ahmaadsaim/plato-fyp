@@ -1,87 +1,122 @@
 "use client";
 
-import React, { useState, useTransition } from "react";
-import Link from "next/link";
-import {
-  Home,
-  Store,
-  Settings,
-  Utensils,
-  Palette,
-  Clock,
-  Globe,
-  ExternalLink,
-  Plus,
-  ChevronDown,
-  Sparkles,
-  ArrowRight,
-  Sliders,
-  Trash2,
-} from "lucide-react";
+import React, { useEffect, useMemo, useState, useSyncExternalStore, useTransition } from "react";
+import { Store } from "lucide-react";
 import type { User } from "@/lib/auth";
 import type { Tenant } from "@/lib/tenant";
-import { createTenantAction } from "@/app/actions/tenant";
+import { createTenantAction, saveTenantCustomizationAction } from "@/app/actions/tenant";
 import { AccountMenu } from "./AccountMenu";
 import { ProductSearch } from "./ProductSearch";
+import { ImageLibrary } from "./ImageLibrary";
 import { NewRestaurantOnboarding } from "./NewRestaurantOnboarding";
-import { RestaurantListCard } from "./RestaurantListCard";
+import { Sidebar } from "./Sidebar";
+import { HomeView, type AssistantRequest } from "./HomeView";
+import { AssistantPanel, type MadeTheme } from "./AssistantPanel";
 import { GeneralSettingsView } from "./GeneralSettingsView";
 import { RestaurantMenuCustomizationView } from "./RestaurantMenuCustomizationView";
 import { RestaurantThemeCustomizationView } from "./RestaurantThemeCustomizationView";
 import { RestaurantDetailsView } from "./RestaurantDetailsView";
 import { DeleteRestaurantModal } from "./DeleteRestaurantModal";
 import { ThemePicker } from "./ThemePicker";
+import { ThemeStudio } from "./ThemeStudio";
+import { SalesView } from "./SalesView";
+import { IntegrationsView } from "./IntegrationsView";
+import { LogoFileButton } from "./LogoFileButton";
 import { PlatoWordmark } from "@/components/ui/PlatoWordmark";
 import type { ThemeSummary } from "@/lib/theme/types";
+import { rememberStore } from "@/lib/selected-store";
 
 export type DashboardTab =
   | "home"
-  | "my-restaurants"
+  | "sales"
+  | "assistant"
   | "general-settings"
   | "restaurant-menu"
   | "restaurant-theme"
-  | "restaurant-details";
+  | "restaurant-details"
+  | "restaurant-media"
+  | "integrations";
+
+const SIDEBAR_KEY = "plato.sidebar-collapsed";
+const sidebarListeners = new Set<() => void>();
+
+function subscribeSidebar(listener: () => void) {
+  sidebarListeners.add(listener);
+  return () => sidebarListeners.delete(listener);
+}
+
+const readSidebarCollapsed = () => localStorage.getItem(SIDEBAR_KEY) === "1";
+
+function writeSidebarCollapsed(collapsed: boolean) {
+  localStorage.setItem(SIDEBAR_KEY, collapsed ? "1" : "0");
+  sidebarListeners.forEach((listener) => listener());
+}
 
 interface DashboardViewProps {
   user: User;
   initialTenants: Tenant[];
+  /** The store that was open last time, if any. */
+  initialStoreSlug?: string;
   themes: ThemeSummary[];
   platformDomain: string;
   platformProtocol: "http" | "https";
+  /** Set when the owner returns from connecting an email account. */
+  mailResult?: string;
 }
 
 export function DashboardView({
   user,
   initialTenants,
-  themes,
+  initialStoreSlug,
+  themes: initialThemes,
   platformDomain,
   platformProtocol,
+  mailResult,
 }: DashboardViewProps) {
   const [tenants, setTenants] = useState<Tenant[]>(initialTenants);
   const [selectedTenant, setSelectedTenant] = useState<Tenant | null>(
-    initialTenants.length > 0 ? initialTenants[0] : null
+    initialTenants.find((t) => t.slug === initialStoreSlug) ?? initialTenants[0] ?? null
   );
 
+  const selectedSlug = selectedTenant?.slug;
+  useEffect(() => {
+    if (selectedSlug) rememberStore(selectedSlug);
+  }, [selectedSlug]);
+
   // Active navigation view state
-  const [activeTab, setActiveTab] = useState<DashboardTab>("home");
+  const [activeTab, setActiveTab] = useState<DashboardTab>(mailResult ? "integrations" : "home");
+
+  // The theme editor fills the window; this is where its Back button returns to
+  const [returnTab, setReturnTab] = useState<DashboardTab>("home");
+  const isThemeEditor = activeTab === "restaurant-theme" && !!selectedTenant;
 
   // A dish picked in the header search, for the menu screen to open in its editor
   const [editRequest, setEditRequest] = useState<{ itemId: string; nonce: number } | null>(null);
 
-  // Track which restaurant accordions are expanded in the sidebar
-  const [expandedTenants, setExpandedTenants] = useState<Record<string, boolean>>(() => {
-    const init: Record<string, boolean> = {};
-    if (initialTenants.length > 0) {
-      init[initialTenants[0].id] = true;
-    }
-    return init;
-  });
+  // Sidebar: hidden or shown on wide screens (remembered), or opened over the page on phones
+  const isSidebarCollapsed = useSyncExternalStore(subscribeSidebar, readSidebarCollapsed, () => false);
+  const [isMobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+
+  // A first-time owner gets the setup wizard as their home screen
+  const [isOnboarding, setOnboarding] = useState(initialTenants.length === 0);
+
+  // The owner's theme list grows when they make a theme.
+  const [madeThemes, setMadeThemes] = useState<ThemeSummary[]>([]);
+  const themes = useMemo(
+    () => [...initialThemes.filter((t) => !madeThemes.some((m) => m.id === t.id)), ...madeThemes],
+    [initialThemes, madeThemes]
+  );
+  const [studio, setStudio] = useState<{ file?: File; made?: MadeTheme } | null>(null);
+  const [themeToTry, setThemeToTry] = useState<string | null>(null);
+  const [assistantRequest, setAssistantRequest] = useState<(AssistantRequest & { nonce: number }) | null>(null);
+  const [assistantOpen, setAssistantOpen] = useState(false);
 
   // Inline Quick Create Modal
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [nameInput, setNameInput] = useState("");
-  const [newTenantThemeId, setNewTenantThemeId] = useState("modern");
+  const [newTenantThemeId, setNewTenantThemeId] = useState("crunch-counter");
   const [createError, setCreateError] = useState<string | null>(null);
+  const [logoInput, setLogoInput] = useState("");
   const [isPending, startTransition] = useTransition();
 
   // Delete Restaurant Modal State
@@ -92,16 +127,23 @@ export function DashboardView({
     setTenants(remaining);
     if (selectedTenant?.id === deletedTenant.id) {
       setSelectedTenant(remaining.length > 0 ? remaining[0] : null);
-      setActiveTab(remaining.length > 0 ? "my-restaurants" : "home");
+      setActiveTab("home");
+      setOnboarding(remaining.length === 0);
     }
     setTenantToDelete(null);
   };
 
-  const toggleTenantExpand = (id: string) => {
-    setExpandedTenants((prev) => ({
-      ...prev,
-      [id]: !prev[id],
-    }));
+  const navigate = (tab: DashboardTab) => {
+    // The wizard stays up after creating the first store, until the owner moves on.
+    setOnboarding(tenants.length === 0);
+    setMobileSidebarOpen(false);
+    if (tab === "restaurant-theme" && activeTab !== tab) setReturnTab(activeTab);
+    setActiveTab(tab);
+  };
+
+  const toggleSidebar = () => {
+    if (window.matchMedia("(min-width: 768px)").matches) writeSidebarCollapsed(!isSidebarCollapsed);
+    else setMobileSidebarOpen((open) => !open);
   };
 
   const handleSelectRestaurantTab = (
@@ -109,11 +151,14 @@ export function DashboardView({
     tab: "restaurant-menu" | "restaurant-theme" | "restaurant-details"
   ) => {
     setSelectedTenant(tenant);
-    setActiveTab(tab);
-    setExpandedTenants((prev) => ({
-      ...prev,
-      [tenant.id]: true,
-    }));
+    navigate(tab);
+    setOnboarding(false);
+  };
+
+  /** Opens Products with the editor ready: for one dish, or "new" for a blank one. */
+  const openEditor = (itemId: string) => {
+    setEditRequest((previous) => ({ itemId, nonce: (previous?.nonce ?? 0) + 1 }));
+    navigate("restaurant-menu");
   };
 
   const handleCreateTenant = (e: React.FormEvent) => {
@@ -138,10 +183,19 @@ export function DashboardView({
           theme_source: "LOCAL",
           created_at: new Date().toISOString(),
         };
+        if (logoInput) {
+          const saved = await saveTenantCustomizationAction(newT.slug, {
+            name: newT.name,
+            logo: logoInput,
+            themeId: newTenantThemeId,
+          });
+          if (!saved.success) alert("Your restaurant was created, but the logo was not saved. Add it in Store Details.");
+        }
         setTenants((prev) => [newT, ...prev.filter((t) => t.id !== newT.id)]);
         setSelectedTenant(newT);
-        setExpandedTenants((prev) => ({ ...prev, [newT.id]: true }));
+        setOnboarding(false);
         setNameInput("");
+        setLogoInput("");
         setShowCreateModal(false);
       }
     });
@@ -150,7 +204,6 @@ export function DashboardView({
   const handleTenantCreatedFromGuide = (newTenant: Tenant) => {
     setTenants((prev) => [newTenant, ...prev.filter((t) => t.id !== newTenant.id)]);
     setSelectedTenant(newTenant);
-    setExpandedTenants((prev) => ({ ...prev, [newTenant.id]: true }));
   };
 
   const handleUpdateTenantName = (newName: string) => {
@@ -166,7 +219,7 @@ export function DashboardView({
     : null;
 
   return (
-    <div className="min-h-screen bg-[#F6F6F7] text-zinc-900 flex flex-col font-sans selection:bg-lime-500 selection:text-black">
+    <div data-dashboard className="min-h-screen bg-[#F6F6F7] text-zinc-900 flex flex-col font-sans selection:bg-lime-500 selection:text-black">
       {/* Top bar: logo, dish search, store and account menu */}
       <header
         onPointerMove={(e) => {
@@ -174,7 +227,7 @@ export function DashboardView({
           e.currentTarget.style.setProperty("--glow-x", `${e.clientX - box.left}px`);
           e.currentTarget.style.setProperty("--glow-y", `${e.clientY - box.top}px`);
         }}
-        className="group/header relative z-40 w-full h-16 px-5 sm:px-10 lg:px-16 grid grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[1fr_minmax(0,34rem)_1fr] items-center gap-3 sm:gap-4"
+        className="group/header sticky top-0 z-40 w-full h-16 px-5 sm:px-10 lg:px-16 grid grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[1fr_minmax(0,34rem)_1fr] items-center gap-3 sm:gap-4"
       >
         {/* Dark background that hangs 1rem below the bar, masked into two inward-curving corners */}
         <span
@@ -189,7 +242,7 @@ export function DashboardView({
         <button
           type="button"
           data-texture-disabled
-          onClick={() => setActiveTab("home")}
+          onClick={() => navigate("home")}
           className="justify-self-start rounded-lg cursor-pointer"
         >
           <PlatoWordmark className="h-8 w-auto text-lime-400" />
@@ -198,9 +251,7 @@ export function DashboardView({
         <ProductSearch
           tenant={selectedTenant}
           onSelectProduct={(itemId) => {
-            if (!selectedTenant) return;
-            setEditRequest((previous) => ({ itemId, nonce: (previous?.nonce ?? 0) + 1 }));
-            handleSelectRestaurantTab(selectedTenant, "restaurant-menu");
+            if (selectedTenant) openEditor(itemId);
           }}
         />
 
@@ -212,7 +263,6 @@ export function DashboardView({
             onSelectTenant={(t) => {
               setEditRequest(null);
               setSelectedTenant(t);
-              setExpandedTenants((prev) => ({ ...prev, [t.id]: true }));
             }}
             onOpenCreate={() => setShowCreateModal(true)}
             platformDomain={platformDomain}
@@ -222,368 +272,41 @@ export function DashboardView({
       </header>
 
       {/* Main Layout Container (Sidebar + Content Workspace) */}
-      <div className="flex-1 flex w-full">
-        {/* Left Sidebar Panel */}
-        <aside className="w-64 flex-shrink-0 border-r border-zinc-200 bg-white p-3 hidden md:flex flex-col justify-between overflow-y-auto">
-          <div className="space-y-4">
-            {/* Top Permanent Group: Home, My restaurants, General Settings */}
-            <div>
-              <div className="px-3 py-1 mb-1.5">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 font-mono">
-                  Platform
-                </span>
-              </div>
-              <nav className="space-y-1">
-                {/* 1. Home */}
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("home")}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    activeTab === "home"
-                      ? "bg-zinc-100 text-zinc-900 border border-zinc-200 shadow-2xs"
-                      : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50"
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Home className={`w-4 h-4 ${activeTab === "home" ? "text-lime-700" : ""}`} />
-                    <span>Home</span>
-                  </div>
-                  {activeTab === "home" && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-lime-500" />
-                  )}
-                </button>
-
-                {/* 2. My restaurants */}
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("my-restaurants")}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    activeTab === "my-restaurants"
-                      ? "bg-zinc-100 text-zinc-900 border border-zinc-200 shadow-2xs"
-                      : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50"
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Store className={`w-4 h-4 ${activeTab === "my-restaurants" ? "text-lime-700" : ""}`} />
-                    <span>My restaurants</span>
-                  </div>
-                  <span className="px-1.5 py-0.2 rounded text-[10px] font-mono bg-zinc-100 border border-zinc-200 text-zinc-700 font-semibold">
-                    {tenants.length}
-                  </span>
-                </button>
-
-                {/* 3. General Settings */}
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("general-settings")}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    activeTab === "general-settings"
-                      ? "bg-zinc-100 text-zinc-900 border border-zinc-200 shadow-2xs"
-                      : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50"
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Settings className={`w-4 h-4 ${activeTab === "general-settings" ? "text-lime-700" : ""}`} />
-                    <span>General Settings</span>
-                  </div>
-                  {activeTab === "general-settings" && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-lime-500" />
-                  )}
-                </button>
-              </nav>
-            </div>
-
-            {/* Visual Separator & Restaurants Section */}
-            <div className="pt-3 border-t border-zinc-200">
-              <div className="flex items-center justify-between px-3 mb-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 font-mono">
-                  Restaurants
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(true)}
-                  title="Create new restaurant"
-                  className="p-1 rounded hover:bg-zinc-100 text-zinc-400 hover:text-zinc-800 transition-colors cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              {tenants.length === 0 ? (
-                <div className="p-3 text-center rounded-xl bg-zinc-50 border border-dashed border-zinc-200 space-y-1.5">
-                  <p className="text-[11px] text-zinc-500 font-medium">No restaurants yet</p>
-                  <button
-                    type="button"
-                    onClick={() => setShowCreateModal(true)}
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-lime-700 hover:text-lime-800 cursor-pointer"
-                  >
-                    <Plus className="w-3 h-3" />
-                    <span>Create Restaurant</span>
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  {tenants.map((tenant) => {
-                    const isSelected = selectedTenant?.id === tenant.id;
-                    const isExpanded = !!expandedTenants[tenant.id];
-                    const tenantUrl = `${platformProtocol}://${tenant.slug}.${platformDomain}`;
-
-                    return (
-                      <div
-                        key={tenant.id}
-                        className="rounded-xl overflow-hidden transition-colors"
-                      >
-                        {/* Restaurant Accordion Item */}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedTenant(tenant);
-                            toggleTenantExpand(tenant.id);
-                          }}
-                          className={`w-full flex items-center justify-between px-2.5 py-2 text-left rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                            isSelected
-                              ? "bg-zinc-100/90 text-zinc-900 border border-zinc-200/80"
-                              : "text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900"
-                          }`}
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <div
-                              className={`w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-black uppercase flex-shrink-0 ${
-                                isSelected
-                                  ? "bg-lime-500 text-black shadow-2xs"
-                                  : "bg-zinc-200 text-zinc-700"
-                              }`}
-                            >
-                              {tenant.name[0] || "R"}
-                            </div>
-                            <span className="truncate">{tenant.name}</span>
-                          </div>
-
-                          <div className="flex items-center gap-1.5 flex-shrink-0">
-                            {isSelected && (
-                              <span
-                                className="w-1.5 h-1.5 rounded-full bg-lime-500 animate-pulse"
-                                title="Selected Restaurant"
-                              />
-                            )}
-                            <ChevronDown
-                              className={`w-3.5 h-3.5 text-zinc-400 transition-transform duration-200 ${
-                                isExpanded ? "rotate-0" : "-rotate-90"
-                              }`}
-                            />
-                          </div>
-                        </button>
-
-                        {/* Restaurant Specific Sub-Tabs (separated below the top three) */}
-                        {isExpanded && (
-                          <div className="pl-4 pr-1 py-1 space-y-0.5 border-l-2 border-lime-500/40 ml-4 my-1">
-                            {/* 1. Menu Customization */}
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleSelectRestaurantTab(tenant, "restaurant-menu")
-                              }
-                              className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                                activeTab === "restaurant-menu" && isSelected
-                                  ? "bg-lime-50 text-lime-950 font-bold border border-lime-200 shadow-2xs"
-                                  : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100/70"
-                              }`}
-                            >
-                              <Utensils
-                                className={`w-3.5 h-3.5 flex-shrink-0 ${
-                                  activeTab === "restaurant-menu" && isSelected
-                                    ? "text-lime-700"
-                                    : "text-zinc-400"
-                                }`}
-                              />
-                              <span className="truncate">Menu Customization</span>
-                            </button>
-
-                            {/* 2. Theme Customization */}
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleSelectRestaurantTab(tenant, "restaurant-theme")
-                              }
-                              className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                                activeTab === "restaurant-theme" && isSelected
-                                  ? "bg-lime-50 text-lime-950 font-bold border border-lime-200 shadow-2xs"
-                                  : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100/70"
-                              }`}
-                            >
-                              <Palette
-                                className={`w-3.5 h-3.5 flex-shrink-0 ${
-                                  activeTab === "restaurant-theme" && isSelected
-                                    ? "text-lime-700"
-                                    : "text-zinc-400"
-                                }`}
-                              />
-                              <span className="truncate">Theme & Design</span>
-                            </button>
-
-                            {/* 3. Restaurant Details */}
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleSelectRestaurantTab(tenant, "restaurant-details")
-                              }
-                              className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                                activeTab === "restaurant-details" && isSelected
-                                  ? "bg-lime-50 text-lime-950 font-bold border border-lime-200 shadow-2xs"
-                                  : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100/70"
-                              }`}
-                            >
-                              <Clock
-                                className={`w-3.5 h-3.5 flex-shrink-0 ${
-                                  activeTab === "restaurant-details" && isSelected
-                                    ? "text-lime-700"
-                                    : "text-zinc-400"
-                                }`}
-                              />
-                              <span className="truncate">Store Details</span>
-                            </button>
-
-                            {/* 4. Live Storefront Link */}
-                            <a
-                              href={tenantUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100/70 transition-colors"
-                            >
-                              <div className="flex items-center gap-2 truncate">
-                                <Globe className="w-3.5 h-3.5 text-zinc-400 flex-shrink-0" />
-                                <span className="truncate">Live Storefront</span>
-                              </div>
-                              <ExternalLink className="w-3 h-3 text-zinc-400 flex-shrink-0" />
-                            </a>
-
-                            {/* 5. Delete Restaurant Action */}
-                            <button
-                              type="button"
-                              onClick={() => setTenantToDelete(tenant)}
-                              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-red-600 hover:text-red-700 hover:bg-red-50 transition-colors cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5 text-red-500 flex-shrink-0" />
-                              <span className="truncate">Delete Restaurant</span>
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Sidebar Bottom: Active Store Domain Card */}
-          <div className="p-3 rounded-xl border border-zinc-200 bg-zinc-50 space-y-2 mt-4">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 font-mono">
-                Active Storefront
-              </span>
-              <span className="flex items-center gap-1 text-[10px] font-mono text-lime-700 font-semibold">
-                <span className="w-1.5 h-1.5 rounded-full bg-lime-500 animate-pulse" />
-                Live
-              </span>
-            </div>
-
-            <p className="text-xs font-mono font-medium text-zinc-900 truncate">
-              {selectedTenant
-                ? `${selectedTenant.slug}.${platformDomain}`
-                : `setup.${platformDomain}`}
-            </p>
-
-            {activeUrl && (
-              <a
-                href={activeUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="w-full py-1.5 px-2 rounded-lg bg-white hover:bg-zinc-100 border border-zinc-200 text-zinc-800 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-2xs"
-              >
-                <span>View Storefront</span>
-                <ExternalLink className="w-3 h-3 text-lime-700" />
-              </a>
-            )}
-          </div>
-        </aside>
+      <div className="relative flex-1 flex w-full">
+        {!isThemeEditor && (
+          <Sidebar
+            activeTab={activeTab}
+            hasStore={!!selectedTenant}
+            isCollapsed={isSidebarCollapsed}
+            isMobileOpen={isMobileSidebarOpen}
+            onNavigate={navigate}
+            onToggle={toggleSidebar}
+          />
+        )}
 
         {/* Center Workspace Content */}
-        <main className="flex-1 bg-[#F6F6F7] p-4 sm:p-8 max-w-5xl mx-auto space-y-8 overflow-y-auto">
-          {/* TAB 1: HOME */}
-          {activeTab === "home" && (
-            <div className="space-y-8">
-              {/* Welcome Merchant Banner */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-200 pb-6">
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-lime-500 text-black">
-                      MERCHANT PORTAL
-                    </span>
-                    <span className="text-xs text-zinc-400 font-mono">•</span>
-                    <span className="text-xs text-zinc-600 font-mono">
-                      Multi-Tenant Platform
-                    </span>
-                  </div>
-                  <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900">
-                    Welcome back, {user.name}
-                  </h1>
-                  <p className="text-xs sm:text-sm text-zinc-600 mt-1">
-                    Onboard new restaurants here. To customize existing restaurants, use their dedicated tabs in the sidebar.
-                  </p>
-                </div>
-
-                {/* Quick Metrics */}
-                <div className="flex items-center gap-3">
-                  <div className="px-3.5 py-2.5 rounded-xl border border-zinc-200 bg-white text-left shadow-2xs">
-                    <span className="text-[10px] text-zinc-500 font-mono block uppercase">
-                      Connected Stores
-                    </span>
-                    <span className="text-base font-bold text-zinc-900 font-mono">
-                      {tenants.length}
-                    </span>
-                  </div>
-
-                  <div className="px-3.5 py-2.5 rounded-xl border border-zinc-200 bg-white text-left shadow-2xs">
-                    <span className="text-[10px] text-zinc-500 font-mono block uppercase">
-                      Platform Status
-                    </span>
-                    <span className="text-base font-bold text-lime-700 font-mono">
-                      Online
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Informational Callout: Existing Stores */}
-              {tenants.length > 0 && (
-                <div className="p-4 rounded-2xl bg-zinc-100/80 border border-zinc-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-2xs">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-xl bg-white border border-zinc-200 flex items-center justify-center text-lime-700 shadow-2xs font-bold text-xs flex-shrink-0">
-                      {tenants.length}
-                    </div>
-                    <div>
-                      <p className="font-bold text-zinc-900">
-                        {tenants.length} Restaurant{tenants.length > 1 ? "s" : ""} Already Active
-                      </p>
-                      <p className="text-zinc-500 text-[11px] mt-0.5">
-                        Customize menus, theme styling, or store hours for your existing restaurants using the dedicated restaurant tabs in the side panel.
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("my-restaurants")}
-                    className="px-3 py-1.5 rounded-lg border border-zinc-300 bg-white hover:bg-zinc-50 text-zinc-800 font-semibold text-xs transition-colors self-start sm:self-auto cursor-pointer shadow-2xs flex items-center gap-1.5 flex-shrink-0"
-                  >
-                    <span>View My Restaurants</span>
-                    <ArrowRight className="w-3 h-3 text-zinc-500" />
-                  </button>
-                </div>
-              )}
-
-              {/* Sole Primary Feature: New Restaurant Onboarding */}
+        <main
+          className={
+            isThemeEditor
+              ? "flex flex-1 min-w-0 bg-[#F6F6F7]"
+              : "flex-1 bg-[#F6F6F7] p-4 sm:p-8 max-w-5xl mx-auto space-y-8 overflow-y-auto"
+          }
+        >
+          {activeTab === "home" &&
+            (selectedTenant && activeUrl && !isOnboarding ? (
+              <HomeView
+                key={selectedTenant.id}
+                userName={user.name}
+                storeName={selectedTenant.name}
+                storeUrl={activeUrl}
+                onAsk={(request) => {
+                  setAssistantRequest({ ...request, nonce: Date.now() });
+                  setAssistantOpen(true);
+                }}
+                onAddProduct={() => openEditor("new")}
+                onChooseTheme={() => navigate("restaurant-theme")}
+              />
+            ) : (
               <NewRestaurantOnboarding
                 themes={themes}
                 onTenantCreated={handleTenantCreatedFromGuide}
@@ -592,40 +315,21 @@ export function DashboardView({
                 platformProtocol={platformProtocol}
                 existingTenantsCount={tenants.length}
               />
-            </div>
-          )}
+            ))}
 
-          {/* TAB 2: MY RESTAURANTS */}
-          {activeTab === "my-restaurants" && (
-            <div className="space-y-6">
-              <div className="border-b border-zinc-200 pb-5">
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-lime-500 text-black">
-                    PORTFOLIO
-                  </span>
-                  <span className="text-xs text-zinc-400 font-mono">•</span>
-                  <span className="text-xs text-zinc-500 font-mono">
-                    All Connected Brands
-                  </span>
-                </div>
-                <h2 className="text-2xl font-extrabold tracking-tight text-zinc-900">
-                  My Restaurants
-                </h2>
-                <p className="text-xs sm:text-sm text-zinc-600 mt-1">
-                  View and manage all restaurant storefronts configured under your account.
-                </p>
-              </div>
+          {activeTab === "sales" &&
+            (selectedTenant ? (
+              <SalesView key={selectedTenant.slug} slug={selectedTenant.slug} storeName={selectedTenant.name} />
+            ) : (
+              <p className="text-sm text-zinc-500">Create a store to see its sales here.</p>
+            ))}
 
-              <RestaurantListCard
-                tenants={tenants}
-                onOpenCreate={() => setShowCreateModal(true)}
-                platformDomain={platformDomain}
-                platformProtocol={platformProtocol}
-                onNavigateToTab={handleSelectRestaurantTab}
-                onRequestDelete={(t) => setTenantToDelete(t)}
-              />
-            </div>
-          )}
+          {activeTab === "integrations" &&
+            (selectedTenant ? (
+              <IntegrationsView key={selectedTenant.slug} slug={selectedTenant.slug} storeName={selectedTenant.name} initialMessage={mailResult} />
+            ) : (
+              <p className="text-sm text-zinc-500">Create a store to connect services to it.</p>
+            ))}
 
           {/* TAB 3: GENERAL SETTINGS */}
           {activeTab === "general-settings" && (
@@ -676,6 +380,11 @@ export function DashboardView({
                   key={selectedTenant.id}
                   themes={themes}
                   tenant={selectedTenant}
+                  tryThemeId={themeToTry}
+                  onBack={() => {
+                    setThemeToTry(null);
+                    navigate(returnTab);
+                  }}
                   platformDomain={platformDomain}
                   platformProtocol={platformProtocol}
                 />
@@ -697,6 +406,18 @@ export function DashboardView({
           )}
 
           {/* TAB 6: RESTAURANT DETAILS & HOURS */}
+          {activeTab === "restaurant-media" && selectedTenant && (
+            <div className="space-y-5 max-w-5xl">
+              <div className="border-b border-zinc-200 pb-5">
+                <h2 className="text-2xl font-extrabold tracking-tight text-zinc-900">Image Library</h2>
+                <p className="text-xs sm:text-sm text-zinc-600 mt-1">
+                  Pictures for {selectedTenant.name}. Upload once, then choose them for dishes or your logo.
+                </p>
+              </div>
+              <ImageLibrary key={selectedTenant.id} slug={selectedTenant.slug} />
+            </div>
+          )}
+
           {activeTab === "restaurant-details" && (
             <>
               {selectedTenant ? (
@@ -725,9 +446,45 @@ export function DashboardView({
             </>
           )}
         </main>
+
+        {assistantOpen && !isThemeEditor && (
+          <AssistantPanel
+            storeName={selectedTenant?.name ?? ""}
+            storeSlug={selectedTenant?.slug ?? ""}
+            request={assistantRequest}
+            onRequestHandled={() => setAssistantRequest(null)}
+            onClose={() => setAssistantOpen(false)}
+            onAddProduct={() => openEditor("new")}
+            onChooseTheme={() => navigate("restaurant-theme")}
+            onOpenSales={() => navigate("sales")}
+            onOpenProducts={() => navigate("restaurant-menu")}
+            onReviewTheme={(made) => setStudio({ made })}
+            onThemeSaved={(theme) => setMadeThemes((current) => [...current.filter((t) => t.id !== theme.id), theme])}
+            onTryTheme={(themeId) => {
+              setThemeToTry(themeId);
+              navigate("restaurant-theme");
+            }}
+          />
+        )}
       </div>
 
       {/* Quick Create Restaurant Modal */}
+      {studio && selectedTenant && (
+        <ThemeStudio
+          slug={selectedTenant.slug}
+          userName={user.name}
+          initialFile={studio.file}
+          initialResult={studio.made && { theme: studio.made.summary, names: studio.made.names, description: studio.made.description, report: studio.made.report }}
+          onClose={() => setStudio(null)}
+          onSaved={(theme) => setMadeThemes((current) => [...current.filter((t) => t.id !== theme.id), theme])}
+          onApply={(themeId) => {
+            setStudio(null);
+            setThemeToTry(themeId);
+            navigate("restaurant-theme");
+          }}
+        />
+      )}
+
       {showCreateModal && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 space-y-4 shadow-2xl">
@@ -769,6 +526,24 @@ export function DashboardView({
                   placeholder="e.g. Bella Roma Kitchen"
                   className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-zinc-300 text-zinc-900 placeholder-zinc-400 text-xs focus:outline-none focus:border-lime-500 transition-colors"
                 />
+              </div>
+
+              <div>
+                <span className="block text-xs font-medium text-zinc-700 mb-1.5">Logo (optional)</span>
+                <div className="flex items-center gap-3">
+                  {logoInput ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={logoInput} alt="Logo preview" className="w-12 h-12 rounded-xl object-contain border border-zinc-200 bg-white" />
+                  ) : (
+                    <div className="w-12 h-12 rounded-xl border border-dashed border-zinc-300 bg-zinc-50" />
+                  )}
+                  <LogoFileButton label={logoInput ? "Replace logo" : "Upload logo"} onPick={setLogoInput} />
+                  {logoInput && (
+                    <button type="button" onClick={() => setLogoInput("")} className="text-xs font-semibold text-red-600 hover:underline cursor-pointer">
+                      Remove
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div>

@@ -150,6 +150,58 @@ BEGIN
   END IF;
 END $$;
 
+-- ----------------------------------------------------------------------------
+-- Who made a theme and who may use it.
+--   visibility: 'public' themes are listed in "Explore themes" for every owner;
+--               'private' ones can only be used by their creator.
+--   origin:     'platform' (built in) or 'ai' (made from a reference image).
+--   status:     'draft' while a theme is being reviewed, 'ready' once named and saved.
+-- ----------------------------------------------------------------------------
+ALTER TABLE themes ADD COLUMN IF NOT EXISTS created_by UUID REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE themes ADD COLUMN IF NOT EXISTS creator_name TEXT NOT NULL DEFAULT 'Plato';
+ALTER TABLE themes ADD COLUMN IF NOT EXISTS visibility TEXT NOT NULL DEFAULT 'public';
+ALTER TABLE themes ADD COLUMN IF NOT EXISTS origin TEXT NOT NULL DEFAULT 'platform';
+ALTER TABLE themes ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'ready';
+ALTER TABLE themes ADD COLUMN IF NOT EXISTS best_for TEXT NOT NULL DEFAULT '';
+ALTER TABLE themes ADD COLUMN IF NOT EXISTS check_report JSONB;
+ALTER TABLE themes ADD COLUMN IF NOT EXISTS published_at TIMESTAMPTZ;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.themes'::regclass AND conname = 'themes_visibility_check') THEN
+    ALTER TABLE themes ADD CONSTRAINT themes_visibility_check CHECK (visibility IN ('public', 'private'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.themes'::regclass AND conname = 'themes_origin_check') THEN
+    ALTER TABLE themes ADD CONSTRAINT themes_origin_check CHECK (origin IN ('platform', 'ai'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.themes'::regclass AND conname = 'themes_status_check') THEN
+    ALTER TABLE themes ADD CONSTRAINT themes_status_check CHECK (status IN ('draft', 'ready'));
+  END IF;
+END $$;
+
+CREATE INDEX IF NOT EXISTS themes_library_idx ON themes (visibility, status, published_at DESC);
+
+-- Themes an owner has added to their own list (their own and ones taken from "Explore themes").
+CREATE TABLE IF NOT EXISTS user_themes (
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  theme_id TEXT NOT NULL REFERENCES themes(id) ON DELETE CASCADE ON UPDATE CASCADE,
+  added_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, theme_id)
+);
+
+-- One row per call to the AI, to cap how much each owner can spend and to see what it cost.
+CREATE TABLE IF NOT EXISTS ai_theme_runs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  model TEXT NOT NULL DEFAULT '',
+  prompt_tokens INTEGER NOT NULL DEFAULT 0,
+  completion_tokens INTEGER NOT NULL DEFAULT 0,
+  succeeded BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+ALTER TABLE ai_theme_runs ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'theme';
+CREATE INDEX IF NOT EXISTS ai_theme_runs_user_idx ON ai_theme_runs (user_id, created_at DESC);
+
 -- ============================================================================
 -- Store profile and locations
 -- ============================================================================
@@ -189,6 +241,23 @@ CREATE TABLE IF NOT EXISTS store_settings (
 ALTER TABLE store_settings ADD COLUMN IF NOT EXISTS hours_note TEXT;
 -- NULL until the owner first saves a menu; until then the storefront shows sample dishes.
 ALTER TABLE store_settings ADD COLUMN IF NOT EXISTS menu_saved_at TIMESTAMPTZ;
+
+-- The store's image library. The files live in Cloudinary; dishes and the logo point here by ID.
+CREATE TABLE IF NOT EXISTS media_assets (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  public_id TEXT NOT NULL UNIQUE,
+  -- Delivery address without any resize options; those are added when the image is shown.
+  url TEXT NOT NULL,
+  name TEXT NOT NULL,
+  format TEXT NOT NULL,
+  width INTEGER NOT NULL CHECK (width > 0),
+  height INTEGER NOT NULL CHECK (height > 0),
+  bytes INTEGER NOT NULL CHECK (bytes > 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (tenant_id, id)
+);
+CREATE INDEX IF NOT EXISTS idx_media_assets_tenant ON media_assets(tenant_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS branches (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -293,6 +362,23 @@ CREATE TABLE IF NOT EXISTS products (
   CHECK (discount_ends_at > discount_starts_at)
 );
 CREATE INDEX IF NOT EXISTS idx_products_category ON products(tenant_id, category_id, sort_order);
+
+-- Library images in use. image_url / logo_url keep a copy of the address so readers need no join.
+-- The (tenant_id, ...) keys stop one store using another store's image.
+ALTER TABLE products ADD COLUMN IF NOT EXISTS image_id UUID;
+ALTER TABLE store_settings ADD COLUMN IF NOT EXISTS logo_id UUID;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'products_image_fkey') THEN
+    ALTER TABLE products ADD CONSTRAINT products_image_fkey
+      FOREIGN KEY (tenant_id, image_id) REFERENCES media_assets(tenant_id, id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'store_settings_logo_fkey') THEN
+    ALTER TABLE store_settings ADD CONSTRAINT store_settings_logo_fkey
+      FOREIGN KEY (tenant_id, logo_id) REFERENCES media_assets(tenant_id, id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
 
 -- Sizes or flavours. When a product has variants, the chosen variant's price applies.
 CREATE TABLE IF NOT EXISTS product_variants (
@@ -434,6 +520,9 @@ CREATE TABLE IF NOT EXISTS orders (
   CHECK (total = subtotal - discount_total + delivery_fee + tax_total),
   CHECK (fulfilment_type <> 'delivery' OR delivery_address IS NOT NULL)
 );
+-- A long random address for the customer's tracking page and emails; knowing it is the only way in.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS track_token TEXT NOT NULL DEFAULT replace(gen_random_uuid()::text, '-', '');
+CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_track_token ON orders(track_token);
 CREATE INDEX IF NOT EXISTS idx_orders_recent ON orders(tenant_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(tenant_id, status, created_at);
 CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders(customer_id);
@@ -534,6 +623,8 @@ CREATE OR REPLACE FUNCTION discounted_price(
 $$ LANGUAGE sql STABLE;
 
 -- Non-archived products with the price to charge and their published rating.
+-- Dropped first: a view built on p.* cannot be replaced after products gains a column.
+DROP VIEW IF EXISTS storefront_products;
 CREATE OR REPLACE VIEW storefront_products AS
 SELECT
   p.*,
@@ -599,3 +690,14 @@ BEGIN
     EXECUTE format('CREATE TRIGGER set_updated_at BEFORE UPDATE ON %I FOR EACH ROW EXECUTE FUNCTION set_updated_at()', t);
   END LOOP;
 END $$;
+
+-- Each store can send its order emails from its own address. The login details are stored encrypted.
+CREATE TABLE IF NOT EXISTS tenant_mail_connections (
+  tenant_id UUID PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE,
+  provider TEXT NOT NULL CHECK (provider IN ('gmail', 'smtp')),
+  from_email TEXT NOT NULL,
+  secret_enc TEXT NOT NULL,
+  last_error TEXT,
+  last_sent_at TIMESTAMPTZ,
+  connected_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

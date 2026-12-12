@@ -1,8 +1,9 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
+import Image from "@/components/ui/MediaImage";
 import type { SectionComponentProps } from "@/lib/theme/types";
+import { EditableText, useImageEdit } from "@/storefront/EditableText";
 import { Container } from "@/components/ui/Container";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -19,6 +20,10 @@ interface HeroSettings {
   reviewCount?: string;
   deliveryEstimate?: string;
   image?: string;
+  freshText?: string;
+  chefTitle?: string;
+  chefText?: string;
+  chefTag?: string;
 }
 
 export function HeroSection({
@@ -37,7 +42,12 @@ export function HeroSection({
     reviewCount = `${restaurant.reviewCount || 2400}+ reviews`,
     deliveryEstimate = `${restaurant.deliveryTime || "25-35 min"} delivery`,
     image = "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=1200&q=80",
+    freshText = "100% Fresh Daily",
+    chefTitle = "Executive Chef Crafted",
+    chefText = "Made fresh to order with zero preservatives",
+    chefTag = "TOP CHOICE",
   } = settings || {};
+  const imageEdit = useImageEdit("image");
 
   return (
     <section
@@ -62,7 +72,7 @@ export function HeroSection({
           <div className="lg:col-span-7 flex flex-col items-start gap-6 text-left z-10">
             {badge && (
               <Badge variant="accent" size="md">
-                ✨ {badge}
+                ✨ <EditableText field="badge">{badge}</EditableText>
               </Badge>
             )}
 
@@ -73,27 +83,27 @@ export function HeroSection({
                 color: "var(--theme-color-text, #111111)",
               }}
             >
-              {title}
+              <EditableText field="title">{title}</EditableText>
             </h1>
 
             <p
               className="text-base sm:text-lg max-w-2xl leading-relaxed"
               style={{ color: "var(--theme-color-muted-text, #666666)" }}
             >
-              {subtitle}
+              <EditableText field="subtitle">{subtitle}</EditableText>
             </p>
 
             {/* CTAs */}
             <div className="flex flex-wrap items-center gap-4 pt-2">
               <Button variant="primary" size="lg" href={primaryButtonHref}>
-                <span>{primaryButtonText}</span>
+                <EditableText field="primaryButtonText">{primaryButtonText}</EditableText>
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M14 5l7 7m0 0l-7 7m7-7H3" />
                 </svg>
               </Button>
 
               <Button variant="secondary" size="lg" href={secondaryButtonHref}>
-                {secondaryButtonText}
+                <EditableText field="secondaryButtonText">{secondaryButtonText}</EditableText>
               </Button>
             </div>
 
@@ -110,7 +120,7 @@ export function HeroSection({
                   className="text-xs font-bold"
                   style={{ color: "var(--theme-color-text, #111111)" }}
                 >
-                  {rating} ({reviewCount})
+                  {rating} (<EditableText field="reviewCount">{reviewCount}</EditableText>)
                 </span>
               </div>
 
@@ -124,7 +134,7 @@ export function HeroSection({
                 style={{ color: "var(--theme-color-muted-text, #666666)" }}
               >
                 <span className="p-1 rounded-md bg-emerald-500/20 text-emerald-600">⚡</span>
-                <span>{deliveryEstimate}</span>
+                <EditableText field="deliveryEstimate">{deliveryEstimate}</EditableText>
               </div>
 
               <div
@@ -137,7 +147,7 @@ export function HeroSection({
                 style={{ color: "var(--theme-color-muted-text, #666666)" }}
               >
                 <span className="p-1 rounded-md bg-amber-500/20 text-amber-600">🌿</span>
-                <span>100% Fresh Daily</span>
+                <EditableText field="freshText">{freshText}</EditableText>
               </div>
             </div>
           </div>
@@ -158,6 +168,7 @@ export function HeroSection({
                 priority
                 sizes="(max-width: 1024px) 100vw, 50vw"
                 className="object-cover"
+                {...imageEdit}
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
 
@@ -170,10 +181,10 @@ export function HeroSection({
                   <span className="text-3xl">👨‍🍳</span>
                   <div>
                     <p className="text-xs font-extrabold text-white">
-                      Executive Chef Crafted
+                      <EditableText field="chefTitle">{chefTitle}</EditableText>
                     </p>
                     <p className="text-[11px] text-zinc-300">
-                      Made fresh to order with zero preservatives
+                      <EditableText field="chefText">{chefText}</EditableText>
                     </p>
                   </div>
                 </div>
@@ -185,7 +196,7 @@ export function HeroSection({
                     color: "var(--theme-color-button-text, #FFFFFF)",
                   }}
                 >
-                  TOP CHOICE
+                  <EditableText field="chefTag">{chefTag}</EditableText>
                 </div>
               </div>
             </div>

@@ -2,7 +2,7 @@
 
 import { MapPin, Phone, X, Check } from 'lucide-react'
 import { useState } from 'react'
-import Image from 'next/image'
+import Image from '@/components/ui/MediaImage'
 import Link from 'next/link'
 import { useStore } from '../context/StoreContext'
 import { Branch } from '../types/store'
