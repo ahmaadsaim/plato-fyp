@@ -79,7 +79,7 @@ function Hero({ settings = {}, restaurant }: Props) {
         </div>
         <div className="relative mx-auto aspect-square w-full max-w-lg">
           <div className="absolute inset-0 overflow-hidden rounded-full border-[14px]" style={{ borderColor: c.onButton }}>
-            <Photo eager src={settings.image} alt={restaurant.name} sizes="(max-width: 1024px) 100vw, 50vw" />
+            <Photo eager edit="image" src={settings.image} alt={restaurant.name} sizes="(max-width: 1024px) 100vw, 50vw" />
           </div>
           <div
             className="absolute -bottom-2 -left-2 flex h-32 w-32 -rotate-12 items-center justify-center rounded-full p-3 text-center text-2xl leading-none shadow-xl"
@@ -179,7 +179,7 @@ function Promo({ settings = {} }: Props) {
     <section id="promo-section" className="scroll-mt-28" style={{ background: c.secondary, color: "#fff", fontFamily: bodyFont }}>
       <div className="grid lg:grid-cols-2">
         <div className="relative min-h-72">
-          <Photo src={settings.bannerImage} alt="" sizes="(max-width: 1024px) 100vw, 50vw" />
+          <Photo edit="bannerImage" src={settings.bannerImage} alt="" sizes="(max-width: 1024px) 100vw, 50vw" />
         </div>
         <div className="px-6 py-14 sm:px-12">
           <p className="text-lg" style={{ ...tall, color: c.primary }}><T field="eyebrow">{settings.eyebrow ?? "Today's deal"}</T></p>

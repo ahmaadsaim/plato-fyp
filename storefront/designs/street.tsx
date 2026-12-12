@@ -86,7 +86,7 @@ function Hero({ settings = {}, restaurant }: Props) {
         </div>
         <div className="relative mx-auto w-full max-w-md">
           <div className="relative aspect-[4/5] rotate-3 overflow-hidden rounded-3xl" style={outlined(c.card, 10)}>
-            <Photo eager src={settings.image} alt={restaurant.name} sizes="(max-width: 1024px) 100vw, 40vw" />
+            <Photo eager edit="image" src={settings.image} alt={restaurant.name} sizes="(max-width: 1024px) 100vw, 40vw" />
           </div>
           <span className="absolute -left-5 top-8 flex h-28 w-28 -rotate-12 items-center justify-center rounded-full p-3 text-center text-base leading-tight" style={{ ...loud, ...outlined(c.accent, 4) }}>
             <T field="chefTag">{settings.chefTag ?? "Extra saucy"}</T>

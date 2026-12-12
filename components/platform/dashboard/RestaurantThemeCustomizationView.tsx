@@ -14,6 +14,8 @@ import { themePalette, type FontStyle } from "@/lib/theme/palette";
 import type { ThemeDraft } from "@/lib/store-config";
 import { cleanContent, type StoreContent, type TextStyle } from "@/lib/theme/editable";
 import { describeText, TextEditorPanel } from "./TextEditorPanel";
+import { ImagePicker } from "./ImageLibrary";
+import { EDITABLE_IMAGES } from "@/lib/theme/editable";
 import { pickableThemes } from "./ThemePicker";
 import { ThemeThumbnail } from "./ThemeThumbnail";
 
@@ -173,6 +175,19 @@ export function RestaurantThemeCustomizationView({
     });
   }, []);
 
+  // The picture being changed ("hero.image"), chosen by clicking it in the preview.
+  const [pictureKey, setPictureKey] = useState<string | null>(null);
+  const setPicture = useCallback(
+    (key: string, address: string | null) => {
+      editSection(key, (section, field) => {
+        if (address) section[field] = address;
+        else delete section[field];
+      });
+      setPictureKey(null);
+    },
+    [editSection]
+  );
+
   const setText = useCallback(
     (key: string, text: string) => {
       setSelected((current) => current && { ...current, shown: text });
@@ -190,6 +205,10 @@ export function RestaurantThemeCustomizationView({
       if (type === "plato:preview-ready") {
         sendPreview();
         sendSelected(selectedKey);
+      }
+      if (type === "plato:image" && typeof field === "string") {
+        const [section, name] = field.split(".");
+        if ((EDITABLE_IMAGES as Record<string, Record<string, string>>)[section]?.[name]) setPictureKey(field);
       }
       if (type === "plato:select" && describeText(field)) setSelected({ key: field, shown: text ?? "" });
       if (type === "plato:text") {
@@ -543,6 +562,14 @@ export function RestaurantThemeCustomizationView({
           </div>
         </div>
       </div>
+      {pictureKey && (
+        <ImagePicker
+          slug={tenant.slug}
+          onSelect={(image) => setPicture(pictureKey, image.url)}
+          onReset={draft?.content[pictureKey.split(".")[0]]?.[pictureKey.split(".")[1]] ? () => setPicture(pictureKey, null) : undefined}
+          onClose={() => setPictureKey(null)}
+        />
+      )}
     </div>
   );
 }

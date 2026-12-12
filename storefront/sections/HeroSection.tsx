@@ -3,7 +3,7 @@
 import React from "react";
 import Image from "@/components/ui/MediaImage";
 import type { SectionComponentProps } from "@/lib/theme/types";
-import { EditableText } from "@/storefront/EditableText";
+import { EditableText, useImageEdit } from "@/storefront/EditableText";
 import { Container } from "@/components/ui/Container";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -47,6 +47,7 @@ export function HeroSection({
     chefText = "Made fresh to order with zero preservatives",
     chefTag = "TOP CHOICE",
   } = settings || {};
+  const imageEdit = useImageEdit("image");
 
   return (
     <section
@@ -167,6 +168,7 @@ export function HeroSection({
                 priority
                 sizes="(max-width: 1024px) 100vw, 50vw"
                 className="object-cover"
+                {...imageEdit}
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
 
