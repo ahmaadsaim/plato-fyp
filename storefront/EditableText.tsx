@@ -80,3 +80,10 @@ function TypingText({ name, style, children }: { name: string; style?: React.CSS
     </span>
   );
 }
+
+/** Marks a picture so the theme editor's preview can offer to change it. Does nothing on the live site. */
+export function useImageEdit(field?: string): Record<string, string> {
+  const { section } = useContext(TextSection);
+  const editing = useContext(InlineEdit);
+  return field && editing ? { "data-edit-image": `${section}.${field}` } : {};
+}

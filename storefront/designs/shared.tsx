@@ -9,7 +9,7 @@ import { formatPrice as fallbackPrice } from "@/lib/theme/resolveData";
 import type { CategoryData, ProductData, RestaurantData } from "@/lib/theme/types";
 import { useRouter } from "next/navigation";
 import { useStoreSafe } from "@/storefront/context/StoreContext";
-import { InlineEdit } from "@/storefront/EditableText";
+import { InlineEdit, useImageEdit } from "@/storefront/EditableText";
 import { useHomePrefix, useStoreHref } from "@/storefront/PageContext";
 
 /** Theme colours as CSS values, so the editor's colour pickers reach every design. */
@@ -89,8 +89,9 @@ export function useDish(product: ProductData, currency: string) {
 }
 
 /** Fills its box. `eager` is for the picture at the top of the page; a dead link shows the placeholder. */
-export function Photo({ src, alt, className = "", sizes, eager }: { src?: string; alt: string; className?: string; sizes: string; eager?: boolean }) {
+export function Photo({ src, alt, className = "", sizes, eager, edit }: { src?: string; alt: string; className?: string; sizes: string; eager?: boolean; /** The setting this picture comes from, so the theme editor can swap it. */ edit?: string }) {
   const [failed, setFailed] = useState<string>();
+  const editable = useImageEdit(edit);
   const shown = src && src !== failed ? src : "/placeholder.svg";
   return (
     <MediaImage
@@ -103,6 +104,7 @@ export function Photo({ src, alt, className = "", sizes, eager }: { src?: string
       fetchPriority={eager ? "high" : "auto"}
       onError={() => setFailed(src)}
       className={`object-cover ${className}`}
+      {...editable}
     />
   );
 }
