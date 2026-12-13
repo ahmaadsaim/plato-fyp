@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState, useSyncExternalStore, useTransition } from "react";
+import { usePageSettled } from "@/lib/usePageSettled";
 import { Store } from "lucide-react";
 import type { User } from "@/lib/auth";
 import type { Tenant } from "@/lib/tenant";
@@ -91,6 +92,8 @@ export function DashboardView({
 
   // Active navigation view state
   const [activeTab, setActiveTab] = useState<DashboardTab>(mailResult ? "integrations" : "home");
+  // On a fresh load, page entrances wait until the page has finished loading (see globals.css).
+  const settled = usePageSettled();
 
   // The theme editor fills the window; this is where its Back button returns to
   const [returnTab, setReturnTab] = useState<DashboardTab>("home");
@@ -258,7 +261,12 @@ export function DashboardView({
               setEditRequest(null);
               setSelectedTenant(t);
             }}
-            onOpenCreate={() => setShowCreateModal(true)}
+            onOpenCreate={() => {
+              // New stores go through the setup wizard, so they pick a plan too.
+              setMobileSidebarOpen(false);
+              setActiveTab("home");
+              setOnboarding(true);
+            }}
             platformDomain={platformDomain}
             platformProtocol={platformProtocol}
           />
@@ -283,9 +291,15 @@ export function DashboardView({
           className={
             isThemeEditor
               ? "flex flex-1 min-w-0 bg-[#F6F6F7]"
-              : "flex-1 bg-[#F6F6F7] p-4 sm:p-8 max-w-5xl mx-auto space-y-8 overflow-y-auto"
+              : "flex-1 bg-[#F6F6F7] p-4 sm:p-8 max-w-5xl mx-auto overflow-y-auto"
           }
         >
+          {/* A new key on each page, so each one eases in when it opens. */}
+          <div
+            key={`${activeTab}-${selectedTenant?.id ?? "none"}`}
+            className={isThemeEditor ? "flex flex-1 min-w-0" : "dash-enter space-y-8"}
+            data-waiting={settled ? undefined : ""}
+          >
           {activeTab === "home" &&
             (selectedTenant && activeUrl && !isOnboarding ? (
               <HomeView
@@ -308,6 +322,12 @@ export function DashboardView({
                 platformDomain={platformDomain}
                 platformProtocol={platformProtocol}
                 existingTenantsCount={tenants.length}
+                onClose={tenants.length > 0 ? () => setOnboarding(false) : undefined}
+                onFinish={(tenant) => {
+                  setSelectedTenant(tenant);
+                  setActiveTab("home");
+                  setOnboarding(false);
+                }}
               />
             ))}
 
@@ -453,6 +473,7 @@ export function DashboardView({
               )}
             </>
           )}
+          </div>
         </main>
 
         {assistantOpen && !isThemeEditor && (

@@ -196,6 +196,56 @@ html:has([data-dashboard]) body {
   overscroll-behavior: none;
 }
 
+/*
+ * Dashboard: each page eases in when opened, its parts rising one after another.
+ * Only the starting state is held (fill "backwards"), so when the animation ends nothing keeps a
+ * transform: pop-ups and pinned bars inside the page stay where they belong.
+ */
+@keyframes dash-rise {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to { opacity: 1; transform: none; }
+}
+
+.dash-enter > * {
+  animation: dash-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* Full-screen screens (the setup wizard) bring their own entrance. */
+.dash-enter > [role="dialog"],
+.dash-enter > [role="dialog"] > * {
+  animation: none !important;
+}
+
+/*
+ * On a freshly loaded page, hold entrances at their first frame until the page has done its
+ * loading work (see usePageSettled), so they play smoothly instead of in jumps.
+ */
+.dash-enter[data-waiting] > *,
+.dash-enter[data-waiting] > * > *,
+[data-waiting] .plato-pen {
+  animation-play-state: paused;
+}
+
+.dash-enter > * > *:not(:only-child) {
+  animation: dash-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.dash-enter > * > *:nth-child(2) { animation-delay: 50ms; }
+.dash-enter > * > *:nth-child(3) { animation-delay: 100ms; }
+.dash-enter > * > *:nth-child(4) { animation-delay: 150ms; }
+.dash-enter > * > *:nth-child(5) { animation-delay: 200ms; }
+.dash-enter > * > *:nth-child(n + 6) { animation-delay: 240ms; }
+
+/* Softer colour and shadow changes on the dashboard's buttons and cards. */
+[data-dashboard] button,
+[data-dashboard] a {
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-enter > *,
+  .dash-enter > * > * { animation: none !important; }
+}
+
 /* Landing page: section links land below the pinned top bar. */
 html:has([data-landing]) {
   scroll-padding-top: 5rem;
@@ -252,6 +302,16 @@ html:has([data-landing]) {
 
 @media (prefers-reduced-motion: reduce) {
   .phone-screen-in { animation-duration: 0.01s; }
+}
+
+/* Onboarding: a soft light sliding across the Finish button now and then. */
+@keyframes plato-sheen {
+  0% { transform: translateX(0); }
+  55%, 100% { transform: translateX(400%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [class*="plato-sheen"] { animation: none !important; }
 }
 
 /* Looks a generated theme can ask for on top of its design. Only boxes and buttons change, never round pictures. */

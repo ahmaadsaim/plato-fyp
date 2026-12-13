@@ -12,10 +12,12 @@ import {
 } from "framer-motion";
 import { ArrowRight, ChartNoAxesColumn, Check, House, Package, Palette, Sparkles } from "lucide-react";
 import { HomeMockup, ProductsMockup, SalesMockup, ThemeMockup } from "./DashboardMockups";
+import { usePageSettled } from "@/lib/usePageSettled";
 
-const rise = (delay: number) => ({
+/** Fades a line up into place, once the freshly loaded page has settled so the motion is smooth. */
+const riseWhen = (settled: boolean) => (delay: number) => ({
   initial: { opacity: 0, y: 14 },
-  animate: { opacity: 1, y: 0 },
+  animate: settled ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 },
   transition: { duration: 0.6, delay, ease: [0.22, 1, 0.36, 1] as const },
 });
 
@@ -50,7 +52,8 @@ function bendAlongArc(layout: RailLayout, shift: number, cards: (HTMLDivElement 
     const offset = Math.max(-1.6, Math.min(1.6, (layout.centres[i] + shift - middle) / reach));
     const drop = offset * offset * ARC_DEPTH;
     const tilt = offset * ARC_TILT;
-    card.style.transform = `translate3d(0, ${drop.toFixed(1)}px, 0) rotate(${tilt.toFixed(2)}deg) scale(${(1 - Math.abs(offset) * 0.05).toFixed(3)})`;
+    // No change of size: that would make the browser redraw each screen every frame.
+    card.style.transform = `translate3d(0, ${drop.toFixed(2)}px, 0) rotate(${tilt.toFixed(3)}deg)`;
   });
 }
 /** The dashboard screens, gliding slowly to the left at a steady pace. */
@@ -61,6 +64,8 @@ function ScreenRail() {
   const cards = useRef<(HTMLDivElement | null)[]>([]);
   const layout = useRef<RailLayout | null>(null);
   const x = useMotionValue(0);
+  /** Frame time, evened out so one slow frame doesn't make the row lurch. */
+  const step = useRef(16.7);
   // Nothing to draw while the hero is scrolled out of sight.
   const visible = useInView(railRef, { margin: "200px 0px" });
 
@@ -92,7 +97,8 @@ function ScreenRail() {
     if (!current || !visible) return;
     if (current.setWidth && !reduceMotion) {
       const speed = DRIFT_SPEED * pace.get();
-      let next = x.get() - (speed * Math.min(delta, 64)) / 1000;
+      step.current += (Math.min(delta, 50) - step.current) * 0.1;
+      let next = x.get() - (speed * step.current) / 1000;
       if (next <= -current.setWidth) next += current.setWidth;
       x.set(next);
     }
@@ -127,7 +133,7 @@ function ScreenRail() {
   return (
     <div
       ref={railRef}
-      className={`relative ${reduceMotion ? "overflow-x-auto" : "overflow-hidden"} [mask-image:linear-gradient(90deg,transparent,#000_7%,#000_93%,transparent)]`}
+      className={`relative ${reduceMotion ? "overflow-x-auto" : "overflow-hidden"}`}
       onPointerEnter={() => {
         pace.set(0.12);
       }}
@@ -135,15 +141,19 @@ function ScreenRail() {
         pace.set(1);
       }}
     >
-      <motion.div style={{ x }} className="flex w-max pl-6 pt-4 pb-32">
+      <motion.div style={{ x }} className="flex w-max pl-6 pt-4 pb-32 will-change-transform">
         {renderSet(0)}
         {renderSet(1)}
       </motion.div>
+      {/* Fades at the edges, drawn on top: a mask over a moving row costs a redraw every frame. */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-[7%] bg-gradient-to-r from-[#F6F6F7] to-transparent" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-[7%] bg-gradient-to-l from-[#F6F6F7] to-transparent" />
     </div>
   );
 }
 
 export function Hero() {
+  const rise = riseWhen(usePageSettled());
   return (
     <section className="relative overflow-hidden pt-14 sm:pt-20">
       {/* Soft lime light and a faint grid behind the headline */}

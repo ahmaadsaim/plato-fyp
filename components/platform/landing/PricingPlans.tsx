@@ -6,50 +6,7 @@ import { Check } from "lucide-react";
 import { DarkBackdrop, trackCursorGlow } from "@/components/ui/DarkBackdrop";
 import { SectionHeading } from "./shared";
 
-type Cycle = "monthly" | "annual";
-
-const PLANS = [
-  {
-    name: "Starter",
-    blurb: "Everything to open one restaurant online.",
-    monthly: 0,
-    annual: 0,
-    cta: "Start for free",
-    features: [
-      "1 store with its own web address",
-      "All 15 store designs",
-      "Online ordering & checkout",
-      "Live order board & tracking",
-      "Cash on delivery and WhatsApp orders",
-    ],
-  },
-  {
-    name: "Growth",
-    blurb: "For busy kitchens that want the AI doing the busywork.",
-    monthly: 29,
-    annual: 23,
-    cta: "Try Growth free",
-    featured: true,
-    features: [
-      "Everything in Starter",
-      "AI menu import from photos",
-      "AI assistant for sales and orders",
-      "AI themes from a reference picture",
-      "Order emails from your own address",
-      "Card payments",
-    ],
-  },
-  {
-    name: "Multi-store",
-    blurb: "For groups running several brands or branches.",
-    monthly: 79,
-    annual: 63,
-    cta: "Start with Multi-store",
-    features: ["Everything in Growth", "Up to 5 stores on one login", "Separate menus, designs and orders", "Shared image library", "Priority support"],
-  },
-];
-
-const INCLUDED = ["0% commission", "Your own web address", "Mobile-ready storefront", "Order tracking link", "Image library", "Cancel any time"];
+import { INCLUDED, PLANS, type BillingCycle as Cycle } from "@/lib/plans";
 
 export function PricingPlans() {
   const [cycle, setCycle] = useState<Cycle>("annual");
