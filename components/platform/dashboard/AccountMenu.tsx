@@ -131,7 +131,7 @@ export function AccountMenu({
           <div className="mt-1 pt-3 pb-1 px-4 border-t border-zinc-100">
             <p className="truncate text-xs font-semibold text-zinc-900">{user.name}</p>
             <p className="truncate text-[11px] text-zinc-500">{user.email}</p>
-            <SignOutForm size="text" className="mt-2.5 text-xs font-bold text-red-600 hover:underline cursor-pointer">
+            <SignOutForm size="text" className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-bold text-red-600 hover:underline cursor-pointer">
               Log out
             </SignOutForm>
           </div>

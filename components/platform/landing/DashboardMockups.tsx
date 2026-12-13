@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Pic } from "./Pic";
+import { FOOD } from "./foodPhotos";
 import {
   ChartNoAxesColumn,
   House,
@@ -13,13 +14,13 @@ import {
   Store,
   ChevronDown,
 } from "lucide-react";
-import { DarkBackdrop } from "@/components/ui/DarkBackdrop";
+import { DarkBackdrop, DARK_SURFACE } from "@/components/ui/DarkBackdrop";
 import { PlatoWordmark } from "@/components/ui/PlatoWordmark";
 
 /** Pictures of the dashboard for the landing page. Same chrome, same colours, made-up data. */
 
 /** A made-up restaurant for the pictures. */
-export const SAMPLE_STORE = "Ember Kitchen";
+export const SAMPLE_STORE = "Plato Kitchen";
 
 /**
  * A small Plato window for the landing page pictures: the dashboard's dark bar with the Plato logo on top,
@@ -97,7 +98,7 @@ function DashboardFrame({ active, children }: { active: string; children: React.
 
 export function HomeMockup() {
   const cards = [
-    { title: "Add something to sell", img: "/classic-beef-burger.png", action: "Add product" },
+    { title: "Add something to sell", img: FOOD.cheeseburger, action: "Add product" },
     { title: "Import your menu card", img: null, action: "Upload menu card" },
     { title: "Choose your store design", img: null, action: "Choose theme" },
   ];
@@ -196,7 +197,7 @@ export function SalesMockup() {
           ["Average order", "Rs 590"],
           ["Waiting for you", "4"],
         ].map(([label, value], i) => (
-          <div key={label} className={`rounded-xl border p-2 ${i === 3 ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-200 bg-white"}`}>
+          <div key={label} className={`rounded-xl border p-2 ${i === 3 ? `border-zinc-900 text-white ${DARK_SURFACE}` : "border-zinc-200 bg-white"}`}>
             <p className={`text-[8px] font-semibold ${i === 3 ? "text-zinc-400" : "text-zinc-500"}`}>{label}</p>
             <p className={`mt-0.5 text-xs @lg:text-sm font-semibold tracking-tight ${i === 3 ? "text-lime-400" : ""}`}>{value}</p>
           </div>
@@ -231,11 +232,11 @@ export function SalesMockup() {
 
 export function ProductsMockup() {
   const products = [
-    { img: "/double-cheeseburger.png", name: "Double Smash", cat: "Burgers", price: "Rs 1,150", on: true },
-    { img: "/crispy-chicken-burger.png", name: "Crispy Chicken", cat: "Burgers", price: "Rs 890", on: true },
-    { img: "/loaded-fries.png", name: "Loaded Fries", cat: "Sides", price: "Rs 650", on: true, sale: "−15%" },
-    { img: "/ice-cream-sundae.png", name: "Sundae", cat: "Desserts", price: "Rs 450", on: false },
-    { img: "/refreshing-cola.png", name: "Cola", cat: "Drinks", price: "Rs 180", on: true },
+    { img: FOOD.doubleSmash, name: "Double Smash", cat: "Burgers", price: "Rs 1,150", on: true },
+    { img: FOOD.crispyChickenBurger, name: "Crispy Chicken", cat: "Burgers", price: "Rs 890", on: true },
+    { img: FOOD.loadedFries, name: "Loaded Fries", cat: "Sides", price: "Rs 650", on: true, sale: "−15%" },
+    { img: FOOD.sundae, name: "Sundae", cat: "Desserts", price: "Rs 450", on: false },
+    { img: FOOD.chickenWings, name: "Hot Wings", cat: "Chicken", price: "Rs 790", on: true },
   ];
   return (
     <DashboardFrame active="products">
@@ -301,7 +302,7 @@ export function ThemeMockup() {
             <span className="mt-1.5 inline-block rounded-full bg-white px-2 py-0.5 text-[7px] font-bold text-[#E4572E]">Order now</span>
           </div>
           <div className="grid grid-cols-3 gap-1.5 p-2">
-            {["/spicy-chicken-burger.png", "/loaded-fries.png", "/classic-cheesecake.png"].map((src) => (
+            {[FOOD.baconBurger, FOOD.onionRings, FOOD.brownies].map((src) => (
               <span key={src} className="rounded-md bg-white p-1">
                 <Pic size={160} src={src} className="h-8 @lg:h-12 w-full rounded object-cover" />
                 <span className="mt-1 block h-1 w-3/4 rounded bg-zinc-200" />

@@ -29,13 +29,57 @@
   animation: pop 0.6s ease-out;
 }
 
-@keyframes processing-progress {
-  0% { transform: translateX(-110%); }
-  100% { transform: translateX(260%); }
+/* Fork-and-spoon loader (components/platform/ForkSpoonLoader.tsx): one full turn as a spoon, melt into a
+   fork, one full turn as a fork, melt back. 720deg equals 0deg, so the loop has no seam. */
+.fsl-plate { stroke: var(--fsl-fork); opacity: 0.12; }
+.fsl-spoon-head { fill: var(--fsl-spoon); }
+.fsl-fork-head { stroke: var(--fsl-fork); }
+.fsl-handle { stroke: var(--fsl-spoon); }
+
+.fsl-turn { transform-origin: 32px 32px; }
+.fsl-spoon-head, .fsl-fork-head { transform-origin: 32px 24px; }
+
+.fsl-turn, .fsl-spoon-head, .fsl-fork-head, .fsl-handle {
+  animation-duration: 3.6s;
+  animation-iteration-count: infinite;
+  animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+}
+.fsl-turn { animation-name: fsl-turn; }
+.fsl-spoon-head { animation-name: fsl-spoon-head; }
+.fsl-fork-head { animation-name: fsl-fork-head; }
+.fsl-handle { animation-name: fsl-handle; }
+
+@keyframes fsl-turn {
+  0%   { transform: rotate(0deg) scale(1); }
+  38%  { transform: rotate(360deg) scale(1); }
+  44%  { transform: rotate(360deg) scale(0.88); }
+  50%  { transform: rotate(360deg) scale(1); }
+  88%  { transform: rotate(720deg) scale(1); }
+  94%  { transform: rotate(720deg) scale(0.88); }
+  100% { transform: rotate(720deg) scale(1); }
 }
 
-.processing-progress-bar {
-  animation: processing-progress 1.25s ease-in-out infinite;
+@keyframes fsl-spoon-head {
+  0%, 38%  { opacity: 1; transform: scale(1, 1); }
+  48%, 90% { opacity: 0; transform: scale(0.55, 0.3); }
+  100%     { opacity: 1; transform: scale(1, 1); }
+}
+
+@keyframes fsl-fork-head {
+  0%, 40%  { opacity: 0; transform: scale(0.55, 0.3); }
+  50%, 88% { opacity: 1; transform: scale(1, 1); }
+  98%, 100% { opacity: 0; transform: scale(0.55, 0.3); }
+}
+
+@keyframes fsl-handle {
+  0%, 38%  { stroke: var(--fsl-spoon); }
+  50%, 88% { stroke: var(--fsl-fork); }
+  100%     { stroke: var(--fsl-spoon); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fsl-turn, .fsl-spoon-head, .fsl-fork-head, .fsl-handle { animation: none; }
+  .fsl-fork-head { opacity: 0; }
 }
 
 body {

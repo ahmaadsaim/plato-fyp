@@ -13,7 +13,11 @@ export function trackCursorGlow(e: React.PointerEvent<HTMLElement>) {
   e.currentTarget.style.setProperty("--glow-y", `${e.clientY - box.top}px`);
 }
 
-const SURFACE =
+/**
+ * The bar's subtle lime-tinted gradient, as one background class. Use it on dark containers (cards, tiles,
+ * panels, page backgrounds) in place of a flat black; dark buttons stay flat.
+ */
+export const DARK_SURFACE =
   "bg-[radial-gradient(60%_220%_at_8%_0%,rgba(132,204,22,0.20),transparent_70%),radial-gradient(50%_200%_at_95%_100%,rgba(132,204,22,0.12),transparent_70%),linear-gradient(110deg,#09090b_0%,#1c1c21_50%,#0f140a_100%)]";
 
 /** Hangs 1rem below a 4rem bar, masked into two inward-curving corners. */
@@ -35,7 +39,7 @@ export function DarkBackdrop({
     <>
       <span
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-x-0 top-0 -z-20 ${SURFACE} ${bar ? BAR_MASK : "bottom-0"} ${className}`}
+        className={`pointer-events-none absolute inset-x-0 top-0 -z-20 ${DARK_SURFACE} ${bar ? BAR_MASK : "bottom-0"} ${className}`}
       />
       <span
         aria-hidden="true"

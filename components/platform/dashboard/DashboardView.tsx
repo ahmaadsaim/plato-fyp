@@ -20,6 +20,8 @@ import { DeleteRestaurantModal } from "./DeleteRestaurantModal";
 import { ThemePicker } from "./ThemePicker";
 import { ThemeStudio } from "./ThemeStudio";
 import { SalesView } from "./SalesView";
+import { OrdersView } from "./OrdersView";
+import { StationTabView } from "./StationTabView";
 import { IntegrationsView } from "./IntegrationsView";
 import { LogoFileButton } from "./LogoFileButton";
 import { PlatoWordmark } from "@/components/ui/PlatoWordmark";
@@ -29,7 +31,10 @@ import { rememberStore } from "@/lib/selected-store";
 
 export type DashboardTab =
   | "home"
+  | "orders"
   | "sales"
+  | "kds"
+  | "pos"
   | "assistant"
   | "general-settings"
   | "restaurant-menu"
@@ -306,11 +311,25 @@ export function DashboardView({
               />
             ))}
 
+          {activeTab === "orders" &&
+            (selectedTenant ? (
+              <OrdersView key={selectedTenant.slug} slug={selectedTenant.slug} storeName={selectedTenant.name} />
+            ) : (
+              <p className="text-sm text-zinc-500">Create a store to see its orders here.</p>
+            ))}
+
           {activeTab === "sales" &&
             (selectedTenant ? (
-              <SalesView key={selectedTenant.slug} slug={selectedTenant.slug} storeName={selectedTenant.name} />
+              <SalesView key={selectedTenant.slug} slug={selectedTenant.slug} storeName={selectedTenant.name} onOpenOrders={() => navigate("orders")} />
             ) : (
               <p className="text-sm text-zinc-500">Create a store to see its sales here.</p>
+            ))}
+
+          {(activeTab === "kds" || activeTab === "pos") &&
+            (selectedTenant ? (
+              <StationTabView key={`${activeTab}-${selectedTenant.slug}`} kind={activeTab} slug={selectedTenant.slug} onOpenProducts={() => navigate("restaurant-menu")} />
+            ) : (
+              <p className="text-sm text-zinc-500">Create a store first.</p>
             ))}
 
           {activeTab === "integrations" &&
@@ -445,7 +464,7 @@ export function DashboardView({
             onClose={() => setAssistantOpen(false)}
             onAddProduct={() => openEditor("new")}
             onChooseTheme={() => navigate("restaurant-theme")}
-            onOpenSales={() => navigate("sales")}
+            onOpenSales={(panel) => navigate(panel)}
             onOpenProducts={() => navigate("restaurant-menu")}
             onReviewTheme={(made) => setStudio({ made })}
             onThemeSaved={(theme) => setMadeThemes((current) => [...current.filter((t) => t.id !== theme.id), theme])}

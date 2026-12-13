@@ -3,7 +3,10 @@
 import React, { useState } from "react";
 import {
   ChartNoAxesColumn,
+  ChefHat,
   ChevronLeft,
+  Monitor,
+  ReceiptText,
   ChevronRight,
   House,
   Images,
@@ -20,7 +23,10 @@ import type { DashboardTab } from "./DashboardView";
 const STORE_LINKS: { tab: DashboardTab; label: string; icon: LucideIcon }[] = [
   { tab: "home", label: "Home", icon: House },
   { tab: "restaurant-menu", label: "Products", icon: Package },
+  { tab: "orders", label: "Orders", icon: ReceiptText },
   { tab: "sales", label: "Sales", icon: ChartNoAxesColumn },
+  { tab: "kds", label: "Kitchen Display", icon: ChefHat },
+  { tab: "pos", label: "Point of Sale", icon: Monitor },
   { tab: "restaurant-media", label: "Image Library", icon: Images },
   { tab: "restaurant-theme", label: "Theme & Design", icon: Palette },
   { tab: "restaurant-details", label: "Store Details", icon: Store },

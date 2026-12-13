@@ -2,9 +2,11 @@
 
 import React from "react";
 import { Pic } from "./Pic";
+import { FOOD } from "./foodPhotos";
 import { Check } from "lucide-react";
 import { SectionHeading } from "./shared";
 import { ORDER_STATUS_STYLE } from "./DashboardMockups";
+import { PlatoWordmark } from "@/components/ui/PlatoWordmark";
 
 const STEPS = [
   {
@@ -82,12 +84,12 @@ function NamePicture() {
       <p className="text-sm font-semibold tracking-tight">Create your store</p>
       <p className="mt-4 text-[10px] font-semibold text-zinc-500">Restaurant name</p>
       <p className="mt-1 rounded-xl border-2 border-lime-500 px-3 py-2 text-sm font-semibold">
-        Ember Kitchen<span className="ml-0.5 inline-block h-4 w-px translate-y-0.5 animate-pulse bg-zinc-900" />
+        Plato Kitchen<span className="ml-0.5 inline-block h-4 w-px translate-y-0.5 animate-pulse bg-zinc-900" />
       </p>
       <p className="mt-3 text-[10px] font-semibold text-zinc-500">Your web address</p>
       <p className="mt-1 flex items-center gap-2 rounded-xl bg-zinc-100 px-3 py-2 font-mono text-xs text-lime-700">
         <Check className="h-3.5 w-3.5 text-lime-600" strokeWidth={3} />
-        ember-kitchen.plato.app
+        plato-kitchen.plato.app
       </p>
     </div>
   );
@@ -95,10 +97,10 @@ function NamePicture() {
 
 function MenuPicture() {
   const dishes = [
-    ["/double-cheeseburger.png", "Double Smash", "Rs 1,150"],
-    ["/loaded-fries.png", "Loaded Fries", "Rs 650"],
-    ["/refreshing-cola.png", "Cola", "Rs 180"],
-    ["/ice-cream-sundae.png", "Sundae", "Rs 450"],
+    [FOOD.classicBurger, "Classic Smash", "Rs 990"],
+    [FOOD.friedChicken, "Fried Chicken", "Rs 890"],
+    [FOOD.loadedFries, "Loaded Fries", "Rs 650"],
+    [FOOD.chocolateCake, "Chocolate Cake", "Rs 550"],
   ];
   return (
     <div className="flex w-full items-center justify-center gap-4">
@@ -145,7 +147,12 @@ function DesignPicture() {
     <div className="flex w-full items-center justify-center gap-4">
       <div className="w-52 overflow-hidden rounded-2xl border border-zinc-200 bg-[#FFF8EC] shadow-sm">
         <div className="flex items-center justify-between px-3 py-2.5">
-          <span className="text-[11px] font-black tracking-tight text-zinc-900">Ember Kitchen</span>
+          <span className="flex items-center gap-1.5 text-[11px] font-black tracking-tight text-zinc-900">
+            <span className="flex h-5 items-center rounded-full bg-[#E4572E] px-1.5 text-white">
+              <PlatoWordmark className="h-2.5 w-auto" />
+            </span>
+            Plato Kitchen
+          </span>
           <span className="rounded-full bg-[#E4572E] px-2 py-0.5 text-[8px] font-bold text-white">Order</span>
         </div>
         <div className="mx-2.5 rounded-xl bg-[#E4572E] p-3 text-white">
@@ -153,7 +160,7 @@ function DesignPicture() {
           <p className="text-sm font-black leading-tight">Smash Deal</p>
         </div>
         <div className="grid grid-cols-2 gap-1.5 p-2.5">
-          {["/spicy-chicken-burger.png", "/classic-beef-burger.png"].map((src) => (
+          {[FOOD.burgerAndFries, FOOD.chickenWings].map((src) => (
             <Pic size={160} key={src} src={src} className="h-14 w-full rounded-lg object-cover" />
           ))}
         </div>

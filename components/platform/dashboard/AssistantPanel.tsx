@@ -104,7 +104,8 @@ export function AssistantPanel({
   onReviewTheme: (made: MadeTheme) => void;
   onThemeSaved: (theme: ThemeSummary) => void;
   onTryTheme: (themeId: string) => void;
-  onOpenSales: () => void;
+  /** Opens the Sales or the Orders panel. */
+  onOpenSales: (panel: "sales" | "orders") => void;
   onOpenProducts: () => void;
 }) {
   const [history, setHistory] = useState<Exchange[]>(load);

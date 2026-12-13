@@ -1,5 +1,6 @@
 import React from "react";
 import { Pic } from "./Pic";
+import { FOOD } from "./foodPhotos";
 import { ArrowUp, Check, Sparkles } from "lucide-react";
 import { SectionHeading } from "./shared";
 import { ORDER_STATUS_STYLE } from "./DashboardMockups";
@@ -100,9 +101,9 @@ export function AiSection() {
             </p>
             <div className="mt-3 grid grid-cols-3 gap-2">
               {[
-                ["/double-cheeseburger.png", "Double Smash", "Rs 1,150"],
-                ["/loaded-fries.png", "Loaded Fries", "Rs 650"],
-                ["/refreshing-cola.png", "Cola", "Rs 180"],
+                [FOOD.doubleSmash, "Double Smash", "Rs 1,150"],
+                [FOOD.onionRings, "Onion Rings", "Rs 450"],
+                [FOOD.chickenWings, "Hot Wings", "Rs 790"],
               ].map(([src, name, price]) => (
                 <span key={name} className="rounded-xl bg-white p-1.5 ring-1 ring-zinc-200">
                   <Pic size={160} src={src} className="h-14 w-full rounded-lg object-cover" />
@@ -118,7 +119,7 @@ export function AiSection() {
             <p className="text-sm text-zinc-700">Done. Both changes are live on your store.</p>
             <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div className="flex items-center gap-3 rounded-xl bg-white p-2.5 ring-1 ring-zinc-200">
-                <Pic src="/crispy-fries.jpg" className="h-11 w-11 rounded-lg object-cover" />
+                <Pic src={FOOD.fries} className="h-11 w-11 rounded-lg object-cover" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-[11px] font-semibold">Crispy Fries</span>
                   <span className="block text-[10px] text-zinc-500">
@@ -128,7 +129,7 @@ export function AiSection() {
                 <span className="rounded-full bg-lime-100 px-2 py-0.5 text-[9px] font-bold text-lime-800">−10%</span>
               </div>
               <div className="flex items-center gap-3 rounded-xl bg-white p-2.5 ring-1 ring-zinc-200">
-                <Pic src="/ice-cream-sundae.png" className="h-11 w-11 rounded-lg object-cover grayscale" />
+                <Pic src={FOOD.sundae} className="h-11 w-11 rounded-lg object-cover grayscale" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-[11px] font-semibold">Sundae</span>
                   <span className="block text-[10px] text-zinc-500">Hidden from tonight’s menu</span>

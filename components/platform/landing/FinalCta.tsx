@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
 import { Pic } from "./Pic";
+import { FOOD } from "./foodPhotos";
 
 export function FinalCta() {
   return (
@@ -14,8 +15,8 @@ export function FinalCta() {
         />
 
         {/* Dishes resting in the corners */}
-        <Pic size={224} aria-hidden="true" src="/double-cheeseburger.png" alt="" className="hidden md:block absolute -left-10 -bottom-10 h-56 w-56 rotate-[-12deg] rounded-full object-cover ring-8 ring-lime-300" />
-        <Pic size={224} aria-hidden="true" src="/loaded-fries.png" alt="" className="hidden md:block absolute -right-8 -top-10 h-48 w-48 rotate-[10deg] rounded-full object-cover ring-8 ring-lime-300" />
+        <Pic size={224} aria-hidden="true" src={FOOD.doubleSmash} alt="" className="hidden md:block absolute -left-10 -bottom-10 h-56 w-56 rotate-[-12deg] rounded-full object-cover ring-8 ring-lime-300" />
+        <Pic size={224} aria-hidden="true" src={FOOD.pepperoniPizza} alt="" className="hidden md:block absolute -right-8 -top-10 h-48 w-48 rotate-[10deg] rounded-full object-cover ring-8 ring-lime-300" />
 
         <div className="relative max-w-3xl mx-auto">
           <p className="inline-flex items-center gap-2 rounded-full bg-zinc-900 px-3 py-1 text-xs font-semibold text-lime-400">

@@ -523,6 +523,14 @@ CREATE TABLE IF NOT EXISTS orders (
 -- A long random address for the customer's tracking page and emails; knowing it is the only way in.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS track_token TEXT NOT NULL DEFAULT replace(gen_random_uuid()::text, '-', '');
 CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_track_token ON orders(track_token);
+-- Where the order was taken: the online store, or the till (POS) in the restaurant.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'online';
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.orders'::regclass AND conname = 'orders_source_check') THEN
+    ALTER TABLE orders ADD CONSTRAINT orders_source_check CHECK (source IN ('online', 'pos'));
+  END IF;
+END $$;
 CREATE INDEX IF NOT EXISTS idx_orders_recent ON orders(tenant_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(tenant_id, status, created_at);
 CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders(customer_id);

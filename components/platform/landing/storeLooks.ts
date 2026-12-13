@@ -1,4 +1,5 @@
 import type React from "react";
+import { FOOD } from "./foodPhotos";
 
 /**
  * The four full store designs an owner can pick in the dashboard, as the landing page's phones draw them.
@@ -39,8 +40,6 @@ export interface Look {
   heroImage: string;
 }
 
-const photo = (id: string) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=640&q=70`;
-
 const oswald: React.CSSProperties = { fontFamily: "var(--font-oswald), Impact, sans-serif", textTransform: "uppercase", fontWeight: 700 };
 const fraunces: React.CSSProperties = { fontFamily: "var(--font-fraunces), Georgia, serif", fontWeight: 600 };
 const cormorant: React.CSSProperties = { fontFamily: "var(--font-cormorant), Georgia, serif", fontWeight: 500 };
@@ -66,7 +65,7 @@ export const LOOKS: Record<DesignId, Look> = {
     button2: { ...oswald, background: "#171110", color: "#FFFFFF", borderRadius: 9999 },
     photoRadius: 12,
     promo: { code: "CRUNCH20", off: 360 },
-    heroImage: "/double-cheeseburger.png",
+    heroImage: FOOD.burgerAndFries,
   },
   bloom: {
     id: "bloom",
@@ -81,7 +80,7 @@ export const LOOKS: Record<DesignId, Look> = {
     button2: { background: "#223329", color: "#FFFFFF", borderRadius: 9999, fontWeight: 600 },
     photoRadius: 16,
     promo: { code: "BLOOM", off: 180 },
-    heroImage: photo("1555396273-367ea4eb4db5"),
+    heroImage: FOOD.cheeseburger,
   },
   maison: {
     id: "maison",
@@ -96,7 +95,7 @@ export const LOOKS: Record<DesignId, Look> = {
     button2: { background: "#2A241C", color: "#F5F0E6", borderRadius: 0, textTransform: "uppercase", letterSpacing: "0.24em", fontWeight: 600 },
     photoRadius: 0,
     promo: { code: "MAISON", off: 180 },
-    heroImage: photo("1550966871-3ed3cdb5ed0c"),
+    heroImage: FOOD.moodyBurgers,
   },
   street: {
     id: "street",
@@ -111,7 +110,7 @@ export const LOOKS: Record<DesignId, Look> = {
     button2: { ...archivo, ...outlined("#3DDC97"), color: "#141414", borderRadius: 12 },
     photoRadius: 10,
     promo: { code: "POPTWO", off: 300 },
-    heroImage: "/spicy-chicken-burger.png",
+    heroImage: FOOD.loadedHotDog,
   },
 };
 

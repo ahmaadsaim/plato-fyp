@@ -114,7 +114,7 @@
       "name": "Dragon Fire Roll (8 pcs)",
       "description": "Shrimp tempura, crisp cucumber, topped with torched unagi eel, spicy tuna tartare, tobiko, and unagi glaze.",
       "price": 18.00,
-      "image": "/spicy-chicken-burger.png",
+      "image": "https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=800&q=80",
       "category": 1,
       "badge": "Signature",
       "isAvailable": true
@@ -124,7 +124,7 @@
       "name": "Truffle Salmon Aburi Roll (8 pcs)",
       "description": "Atlantic salmon, avocado, cream cheese, seared with white truffle oil and micro herbs.",
       "price": 19.50,
-      "image": "/mushroom-burger.png",
+      "image": "https://images.unsplash.com/photo-1607301405390-d831c242f59b?auto=format&fit=crop&w=800&q=80",
       "category": 1,
       "badge": "Popular",
       "isAvailable": true
@@ -134,7 +134,7 @@
       "name": "Supreme Sashimi Platter (12 pcs)",
       "description": "Chef selection of bluefin tuna, king salmon, yellowtail hamachi, and Hokkaido scallop with fresh shiso.",
       "price": 28.00,
-      "image": "/classic-beef-burger.png",
+      "image": "https://images.unsplash.com/photo-1534256958597-7fe685cbd745?auto=format&fit=crop&w=800&q=80",
       "category": 2,
       "badge": "Raw Bar",
       "isAvailable": true
@@ -144,16 +144,16 @@
       "name": "Pan-Fried Pork Gyoza (5 pcs)",
       "description": "Handmade dumplings stuffed with seasoned pork, scallions, and cabbage, served with chili ponzu dipping sauce.",
       "price": 8.50,
-      "image": "/loaded-fries.png",
+      "image": "https://images.unsplash.com/photo-1496116218417-1a781b1c416c?auto=format&fit=crop&w=800&q=80",
       "category": 3,
       "isAvailable": true
     },
     {
       "id": 205,
-      "name": "Steamed Edamame with Maldon Salt",
-      "description": "Tender young soybeans in the pod dusted with flaked sea salt and sesame oil.",
-      "price": 6.00,
-      "image": "/crispy-fries.jpg",
+      "name": "Tonkotsu Ramen",
+      "description": "Rich pork broth, chashu, soft egg, nori and spring onion.",
+      "price": 14,
+      "image": "https://images.unsplash.com/photo-1557872943-16a5ac26437e?auto=format&fit=crop&w=800&q=80",
       "category": 3,
       "isAvailable": true
     }

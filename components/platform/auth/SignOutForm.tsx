@@ -6,6 +6,7 @@ import { LoaderCircle } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
 import { ProcessingScreen } from "@/components/ui/ProcessingScreen";
 import { TextureButton } from "@/components/ui/texture-button";
+import { ForkSpoonLoader } from "@/components/platform/ForkSpoonLoader";
 
 /** "text" is a plain unstyled button; the rest are textured buttons. */
 type SignOutSize = "text" | "sm" | "default" | "lg" | "icon" | "icon-sm";
@@ -24,8 +25,15 @@ function SignOutButton({
 
   if (size === "text") {
     return (
-      <button type="submit" disabled={pending} aria-busy={pending} className={className}>
-        {pending ? "Signing out…" : children}
+      <button type="submit" data-texture-disabled disabled={pending} aria-busy={pending} className={className}>
+        {pending ? (
+          <>
+            <ForkSpoonLoader size={16} label="" color="currentColor" accentColor="#84cc16" />
+            <span>Signing out…</span>
+          </>
+        ) : (
+          children
+        )}
       </button>
     );
   }

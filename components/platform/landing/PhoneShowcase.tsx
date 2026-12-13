@@ -22,6 +22,8 @@ import {
 } from "lucide-react";
 import { LOOK_ORDER, LOOKS, onPreviewDesign, outlined, PREVIEW_ANCHOR, type DesignId, type Look } from "./storeLooks";
 import { Pic } from "./Pic";
+import { FOOD } from "./foodPhotos";
+import { PlatoWordmark } from "@/components/ui/PlatoWordmark";
 
 const STEPS = [
   { title: "They browse your menu", text: "Your photos, prices and deals, on your own web address. Nothing to download." },
@@ -31,19 +33,20 @@ const STEPS = [
 
 /** One store, one menu: only the design changes between the tabs. */
 const DISHES = [
-  { img: "/spicy-chicken-burger.png", name: "Hot Crunch", price: "Rs 950", note: "Fried chicken, slaw, chilli mayo", badge: "Hot" },
-  { img: "/double-patty-burger.png", name: "Double Stack", price: "Rs 1,150", note: "Two smashed patties, cheese" },
-  { img: "/loaded-fries.png", name: "Loaded Fries", price: "Rs 650", note: "Cheese sauce, jalapeños" },
+  { img: FOOD.crispyChickenBurger, name: "Hot Crunch", price: "Rs 950", note: "Fried chicken, slaw, chilli mayo", badge: "Hot" },
+  { img: FOOD.baconBurger, name: "Double Stack", price: "Rs 1,150", note: "Two smashed patties, cheese" },
+  { img: FOOD.loadedFries, name: "Loaded Fries", price: "Rs 650", note: "Cheese sauce, jalapeños" },
 ];
 const CATEGORIES = [
-  { img: "/classic-beef-burger.png", name: "Burgers" },
-  { img: "/crispy-chicken-burger.png", name: "Chicken" },
-  { img: "/crispy-fries.jpg", name: "Sides" },
-  { img: "/refreshing-cola.png", name: "Drinks" },
+  { img: FOOD.classicBurger, name: "Burgers" },
+  { img: FOOD.chickenWings, name: "Wings" },
+  { img: FOOD.fries, name: "Sides" },
+  { img: FOOD.brownies, name: "Desserts" },
 ];
+// The same dishes as on the menu, so they keep the same photos.
 const CART = [
-  { img: "/double-cheeseburger.png", name: "Double Stack", price: "Rs 1,150" },
-  { img: "/loaded-fries.png", name: "Loaded Fries", price: "Rs 650" },
+  { img: FOOD.baconBurger, name: "Double Stack", price: "Rs 1,150" },
+  { img: FOOD.loadedFries, name: "Loaded Fries", price: "Rs 650" },
 ];
 const SUBTOTAL = 1800;
 const DELIVERY = 150;
@@ -193,8 +196,8 @@ function CrunchMenu({ look }: { look: Look }) {
         <p className="pb-1.5 text-[8.5px] font-semibold text-white/90">Hot, crisp and ready in 20 minutes</p>
       </div>
       <div className="flex shrink-0 items-center gap-2 bg-white px-3.5 py-2.5">
-        <span className="flex h-8 w-8 items-center justify-center rounded-full text-[10px] text-white" style={{ ...head, background: c.primary }}>EK</span>
-        <span className="text-[17px] leading-none" style={head}>Ember Kitchen</span>
+        <span className="flex h-8 items-center justify-center rounded-full px-2 text-white" style={{ background: c.primary }}><PlatoWordmark className="h-3 w-auto" /></span>
+        <span className="text-[17px] leading-none" style={head}>Plato Kitchen</span>
         <span className="relative ml-auto flex h-8 w-8 items-center justify-center rounded-full border-2" style={{ borderColor: c.ink }}>
           <ShoppingBag className="h-3.5 w-3.5" />
           <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full text-[8px] font-bold text-white" style={{ background: c.primary }}>2</span>
@@ -267,8 +270,8 @@ function BloomMenu({ look }: { look: Look }) {
       </div>
       <div className="relative shrink-0 px-3 pt-2.5">
         <div className="flex items-center gap-2 rounded-full border bg-white py-1.5 pl-1.5 pr-1.5 shadow-md" style={{ borderColor: c.border }}>
-          <span className="flex h-7 w-7 items-center justify-center rounded-full text-[10px]" style={{ ...head, background: c.surface, color: c.primary }}>EK</span>
-          <span className="text-[14px] leading-none" style={head}>Ember Kitchen</span>
+          <span className="flex h-7 items-center justify-center rounded-full px-1.5" style={{ background: c.surface, color: c.primary }}><PlatoWordmark className="h-2.5 w-auto" /></span>
+          <span className="text-[14px] leading-none" style={head}>Plato Kitchen</span>
           <span className="relative ml-auto flex h-7 w-7 items-center justify-center rounded-full" style={{ background: c.surface }}>
             <ShoppingBag className="h-3.5 w-3.5" />
             <span className="absolute -right-0.5 -top-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full text-[7px] font-bold text-white" style={{ background: c.primary }}>2</span>
@@ -339,8 +342,8 @@ function MaisonMenu({ look }: { look: Look }) {
         <p className={`pb-1.5 text-[6.5px] ${caps}`} style={{ color: c.primary }}>Reservations and takeaway, nightly from six</p>
       </div>
       <div className="flex shrink-0 items-center justify-center gap-2 border-b py-2.5 relative" style={{ borderColor: c.border }}>
-        <span className="flex h-6 w-6 items-center justify-center rounded-full border text-[8px]" style={{ ...head, borderColor: c.primary, color: c.primary }}>EK</span>
-        <span className="text-[19px] leading-none tracking-wide" style={head}>Ember Kitchen</span>
+        <span className="flex h-6 items-center justify-center rounded-full border px-1.5" style={{ borderColor: c.primary, color: c.primary }}><PlatoWordmark className="h-2.5 w-auto" /></span>
+        <span className="text-[19px] leading-none tracking-wide" style={head}>Plato Kitchen</span>
         <ShoppingBag className="absolute right-4 h-3.5 w-3.5" />
       </div>
 
@@ -404,8 +407,8 @@ function StreetMenu({ look }: { look: Look }) {
       </div>
       <div className="shrink-0 px-3 pt-2.5">
         <div className="flex items-center gap-2 rounded-xl px-2 py-1.5" style={outlined(c.card)}>
-          <span className="flex h-7 w-7 items-center justify-center rounded-md border-2 text-[9px]" style={{ ...head, borderColor: c.ink, background: c.surface }}>EK</span>
-          <span className="text-[13px] leading-none" style={head}>Ember Kitchen</span>
+          <span className="flex h-7 items-center justify-center rounded-md border-2 px-1.5" style={{ borderColor: c.ink, background: c.surface }}><PlatoWordmark className="h-2.5 w-auto" /></span>
+          <span className="text-[13px] leading-none" style={head}>Plato Kitchen</span>
           <span className="relative ml-auto flex h-7 w-7 items-center justify-center rounded-md border-2" style={{ borderColor: c.ink, background: c.surface }}>
             <ShoppingBag className="h-3.5 w-3.5" />
             <span className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full border-2 text-[7px] font-bold" style={{ borderColor: c.ink, background: c.primary }}>2</span>

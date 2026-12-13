@@ -2,6 +2,7 @@
 
 import React, { useRef } from "react";
 import { Composer } from "./Composer";
+import { FOOD } from "../landing/foodPhotos";
 
 export interface AssistantRequest {
   prompt: string;
@@ -64,7 +65,7 @@ export function HomeView({
         >
           {/* eslint-disable @next/next/no-img-element */}
           <img src="/classic-beef-burger.png" alt="" className="absolute -left-4 top-4 w-24 h-24 rounded-2xl object-cover -rotate-12" />
-          <img src="/refreshing-cola.png" alt="" className="absolute -right-4 bottom-2 w-24 h-24 rounded-2xl object-cover rotate-12" />
+          <img src={FOOD.pepperoniPizza} alt="" className="absolute -right-4 bottom-2 w-24 h-24 rounded-2xl object-cover rotate-12" />
           {/* eslint-enable @next/next/no-img-element */}
           <span className="relative w-24 h-24 rounded-2xl border border-dashed border-zinc-300 bg-white shadow-md flex items-center justify-center text-2xl text-zinc-400">
             +

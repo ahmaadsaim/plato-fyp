@@ -1,13 +1,18 @@
 import React from "react";
 import { Pic } from "./Pic";
+import { FOOD } from "./foodPhotos";
+import { DARK_SURFACE } from "@/components/ui/DarkBackdrop";
+
+/** Hairlines between the four facts: a 2×2 grid on small screens, one row from lg up. */
+const DIVIDERS = ["", "border-l", "border-t lg:border-t-0 lg:border-l", "border-t border-l lg:border-t-0"];
 
 const KITCHENS = [
-  { src: "/double-cheeseburger.png", label: "Burger joints", note: "Smash, stacks & combos" },
-  { src: "/crispy-fries.jpg", label: "Fast food", note: "Sides, wraps & deals" },
-  { src: "/classic-cheesecake.png", label: "Bakeries & cafés", note: "Cakes, coffee & bakes" },
-  { src: "/ice-cream-sundae.png", label: "Dessert bars", note: "Shakes, sundaes & more" },
-  { src: "/veggie-burger.png", label: "Healthy kitchens", note: "Bowls, greens & plant-based" },
-  { src: "/refreshing-cola.png", label: "Cloud kitchens", note: "Delivery-only brands" },
+  { src: FOOD.doubleSmash, label: "Burger joints", note: "Smash, stacks & combos" },
+  { src: FOOD.friedChicken, label: "Fast food", note: "Fried chicken, wraps & deals" },
+  { src: FOOD.croissants, label: "Bakeries & cafés", note: "Cakes, coffee & bakes" },
+  { src: FOOD.sundae, label: "Dessert bars", note: "Shakes, sundaes & more" },
+  { src: FOOD.saladBowl, label: "Healthy kitchens", note: "Bowls, greens & plant-based" },
+  { src: FOOD.biryani, label: "Cloud kitchens", note: "Delivery-only brands" },
 ];
 
 const FACTS = [
@@ -44,9 +49,9 @@ export function StatsBand() {
           ))}
         </ul>
 
-        <dl className="mt-3 grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-3xl bg-zinc-800">
-          {FACTS.map(({ value, label }) => (
-            <div key={label} className="flex items-baseline gap-3 bg-zinc-900 px-6 py-5">
+        <dl className={`mt-3 grid grid-cols-2 lg:grid-cols-4 overflow-hidden rounded-3xl ${DARK_SURFACE}`}>
+          {FACTS.map(({ value, label }, i) => (
+            <div key={label} className={`flex items-baseline gap-3 border-white/10 px-6 py-5 ${DIVIDERS[i]}`}>
               <dt className="sr-only">{label}</dt>
               <dd className="text-2xl sm:text-3xl font-semibold tracking-[-0.04em] text-lime-400">{value}</dd>
               <dd className="text-xs sm:text-sm text-zinc-400 leading-snug">{label}</dd>

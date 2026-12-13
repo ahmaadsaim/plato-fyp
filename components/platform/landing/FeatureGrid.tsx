@@ -3,6 +3,8 @@ import { ChartNoAxesColumn, ChevronDown, Images, Mail, Package, ReceiptText, Sto
 import { Eyebrow } from "./shared";
 import { ORDER_STATUS_STYLE } from "./DashboardMockups";
 import { Pic } from "./Pic";
+import { FOOD } from "./foodPhotos";
+import { DARK_SURFACE } from "@/components/ui/DarkBackdrop";
 
 /** The dashboard features as a compact bento: one large live-orders tile, smaller tiles around it, and two slim ones along the bottom. */
 export function FeatureGrid() {
@@ -24,7 +26,7 @@ export function FeatureGrid() {
 
         <div aria-hidden="true" className="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {/* Live orders: the big dark tile */}
-          <article className="relative overflow-hidden rounded-3xl bg-zinc-900 p-5 sm:col-span-2 lg:row-span-2">
+          <article className={`relative overflow-hidden rounded-3xl p-5 sm:col-span-2 lg:row-span-2 ${DARK_SURFACE}`}>
             <span className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-lime-400/15 blur-3xl" />
             <TileHead icon={ReceiptText} title="Live order board" text="Every order lands the moment it’s placed. Move it along in a tap." dark />
             <div className="relative mt-4 space-y-2">
@@ -77,9 +79,9 @@ export function FeatureGrid() {
             <TileHead icon={Package} title="Menu control" text="Prices, deals, sold out." />
             <div className="mt-4 space-y-1.5">
               {[
-                ["/double-cheeseburger.png", "Double Smash", true],
-                ["/loaded-fries.png", "Loaded Fries", true],
-                ["/ice-cream-sundae.png", "Sundae", false],
+                [FOOD.moodyBurgers, "Smash Sliders", true],
+                [FOOD.friedChicken, "Fried Chicken", true],
+                [FOOD.donuts, "Glazed Donuts", false],
               ].map(([src, name, on]) => (
                 <div key={name as string} className="flex items-center gap-2">
                   <Pic src={src as string} alt="" className={`h-7 w-7 rounded-lg object-cover ${on ? "" : "grayscale opacity-60"}`} />
@@ -96,7 +98,7 @@ export function FeatureGrid() {
           <Tile>
             <TileHead icon={Images} title="Image library" text="Upload once, use anywhere." />
             <div className="mt-4 grid grid-cols-3 gap-1.5">
-              {["/classic-beef-burger.png", "/crispy-fries.jpg", "/classic-cheesecake.png", "/mushroom-burger.png", "/spicy-chicken-burger.png", "/refreshing-cola.png"].map(
+              {[FOOD.classicBurger, FOOD.pepperoniPizza, FOOD.sushiPlatter, FOOD.butterChicken, FOOD.ramen, FOOD.cheesecake].map(
                 (src, i) => (
                   <Pic key={src} src={src} alt="" className={`aspect-square w-full rounded-lg object-cover ${i === 0 ? "ring-2 ring-lime-500 ring-offset-1" : ""}`} />
                 ),
@@ -120,7 +122,7 @@ export function FeatureGrid() {
             <TileHead icon={Store} title="Many stores, one login" text="Each brand keeps its own menu and orders." />
             <div className="min-w-0 flex-1 space-y-1">
               {[
-                ["Ember Kitchen", "38 today", true],
+                ["Plato Kitchen", "38 today", true],
                 ["Saffron House", "21 today", false],
               ].map(([name, orders, on]) => (
                 <div

@@ -104,9 +104,12 @@ export function Navbar() {
                   </Link>
                 </div>
                 <div className="pt-1 border-t border-zinc-100">
-                  <SignOutForm size="sm" className="w-full justify-start rounded-xl px-3 py-2 text-xs font-medium">
-                    <LogOut className="w-3.5 h-3.5" />
-                    <span>Sign Out</span>
+                  <SignOutForm
+                    size="text"
+                    className="flex w-full items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-zinc-700 hover:text-zinc-900 hover:bg-zinc-50 transition-colors cursor-pointer disabled:cursor-wait"
+                  >
+                    <LogOut className="w-3.5 h-3.5 text-zinc-500" />
+                    <span>Sign out</span>
                   </SignOutForm>
                 </div>
               </div>
@@ -169,7 +172,13 @@ export function Navbar() {
           ))}
           <div className="pt-2 mt-1 border-t border-zinc-200">
             {isAuthenticated ? (
-              <SignOutForm className="w-full rounded-xl py-2.5 text-sm">Sign Out</SignOutForm>
+              <SignOutForm
+                size="text"
+                className="flex w-full items-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50 transition-colors cursor-pointer disabled:cursor-wait"
+              >
+                <LogOut className="h-4 w-4 text-zinc-500" />
+                <span>Sign out</span>
+              </SignOutForm>
             ) : (
               <Link
                 href="/login"

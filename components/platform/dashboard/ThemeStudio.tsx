@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { AlertTriangle, Check, CheckCircle2, ImagePlus, Loader2, Palette, Wrench, X } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, ImagePlus, Palette, Wrench, X } from "lucide-react";
+import { ForkSpoonLoader } from "@/components/platform/ForkSpoonLoader";
 import { discardThemeAction, generateThemeAction, publishThemeAction } from "@/app/actions/themes";
 import type { ThemeSummary } from "@/lib/theme/types";
 import type { CheckReport } from "@/lib/theme/generate";
@@ -130,7 +131,7 @@ export function ThemeStudio({
           <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-5 overflow-y-auto p-6">
             {step === "working" ? (
               <div className="flex flex-col items-center gap-3 py-16 text-center">
-                <Loader2 className="h-7 w-7 animate-spin text-lime-600" />
+                <ForkSpoonLoader size={44} label="" color="#18181b" accentColor="#84cc16" />
                 <p className="text-sm font-semibold text-zinc-900">Reading your reference</p>
                 <p className="text-xs text-zinc-500">Building the home, dish and checkout pages, then testing them. This takes a few seconds.</p>
               </div>

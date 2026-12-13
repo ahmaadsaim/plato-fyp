@@ -81,11 +81,12 @@ function MenuCardView({ card, storeSlug, onOpenProducts }: { card: Extract<Assis
   );
 }
 
-export function AssistantCardView({ card, onOpenSales, storeSlug, onOpenProducts }: { card: AssistantCard; onOpenSales: () => void; storeSlug: string; onOpenProducts: () => void }) {
+export function AssistantCardView({ card, onOpenSales, storeSlug, onOpenProducts }: { card: AssistantCard; onOpenSales: (panel: "sales" | "orders") => void; storeSlug: string; onOpenProducts: () => void }) {
   if (card.type === "menu") return <MenuCardView card={card} storeSlug={storeSlug} onOpenProducts={onOpenProducts} />;
+  const panel = card.type === "orders" ? "orders" : "sales";
   const open = (
-    <button type="button" onClick={onOpenSales} className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-zinc-900 hover:underline cursor-pointer">
-      Open the Sales panel <ArrowRight className="h-3.5 w-3.5" />
+    <button type="button" onClick={() => onOpenSales(panel)} className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-zinc-900 hover:underline cursor-pointer">
+      Open the {panel === "orders" ? "Orders" : "Sales"} panel <ArrowRight className="h-3.5 w-3.5" />
     </button>
   );
 

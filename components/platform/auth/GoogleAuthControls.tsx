@@ -19,14 +19,14 @@ export function GoogleAuthControls({
   return (
     <>
       {error && messages[error] && (
-        <p role="alert" className="mb-4 rounded-xl border border-amber-300/20 bg-amber-300/10 px-3.5 py-2.5 text-sm text-amber-100">
+        <p role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800">
           {messages[error]}
         </p>
       )}
 
       <a
         href={`/api/auth/google?intent=${intent}`}
-        className="group flex w-full items-center justify-center gap-3 rounded-xl border border-white/15 bg-white px-4 py-3.5 text-sm font-semibold text-zinc-900 shadow-[0_8px_24px_rgba(0,0,0,0.2)] transition-all duration-150 hover:-translate-y-0.5 hover:bg-zinc-100 hover:shadow-[0_12px_28px_rgba(0,0,0,0.25)] active:translate-y-0.5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-300/30"
+        className="group flex w-full items-center justify-center gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3.5 text-sm font-semibold text-zinc-900 shadow-[0_1px_2px_rgba(24,24,27,0.06)] transition-all duration-150 hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-[0_8px_20px_-6px_rgba(24,24,27,0.18)] active:translate-y-0.5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-lime-400/30"
       >
         <svg aria-hidden="true" className="h-5 w-5 transition-transform group-hover:scale-105" viewBox="0 0 48 48">
           <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z" />
@@ -36,7 +36,7 @@ export function GoogleAuthControls({
         </svg>
         Continue with Google
       </a>
-      <p className="my-5 flex items-center gap-3 text-xs text-zinc-500 before:h-px before:flex-1 before:bg-white/10 after:h-px after:flex-1 after:bg-white/10">
+      <p className="my-5 flex items-center gap-3 text-xs text-zinc-400 before:h-px before:flex-1 before:bg-zinc-200 after:h-px after:flex-1 after:bg-zinc-200">
         or continue with email
       </p>
     </>
