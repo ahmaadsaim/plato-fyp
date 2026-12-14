@@ -17,6 +17,37 @@ ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub) WHERE google_sub IS NOT NULL;
 
+-- When the account's email was proven: by a one-time code, or by Google. NULL means the account
+-- can't be used yet. Accounts that existed before this column count as verified: adding it with a
+-- default fills them in once, then the default is dropped so new email signups start unverified.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE users ALTER COLUMN email_verified_at DROP DEFAULT;
+
+-- One-time email codes. Only hashes are stored: the code (salted) and the browser ticket that
+-- ties the code screen to this row. A newer code for the same user replaces the older one.
+CREATE TABLE IF NOT EXISTS email_verification_codes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  ticket_hash CHAR(64) UNIQUE NOT NULL,
+  code_salt TEXT NOT NULL,
+  code_hash CHAR(64) NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  expires_at TIMESTAMPTZ NOT NULL,
+  sent_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  consumed_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_email_verification_codes_user ON email_verification_codes(user_id);
+
+-- Every code sent, for rate limits per address and per client IP.
+CREATE TABLE IF NOT EXISTS email_code_sends (
+  id BIGSERIAL PRIMARY KEY,
+  email TEXT NOT NULL,
+  ip TEXT NOT NULL,
+  sent_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_email_code_sends_email ON email_code_sends(email, sent_at);
+CREATE INDEX IF NOT EXISTS idx_email_code_sends_ip ON email_code_sends(ip, sent_at);
+
 -- Opaque, revocable server-side application sessions. Only token hashes are persisted.
 CREATE TABLE IF NOT EXISTS sessions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

@@ -294,9 +294,13 @@ export function DashboardView({
               : "flex-1 bg-[#F6F6F7] p-4 sm:p-8 max-w-5xl mx-auto overflow-y-auto"
           }
         >
-          {/* A new key on each page, so each one eases in when it opens. */}
+          {/*
+            A new key on each page, so each one eases in when it opens. Only the tab: the pages
+            already reset themselves for another store, and keying on the store would restart the
+            setup wizard the moment it creates one.
+          */}
           <div
-            key={`${activeTab}-${selectedTenant?.id ?? "none"}`}
+            key={activeTab}
             className={isThemeEditor ? "flex flex-1 min-w-0" : "dash-enter space-y-8"}
             data-waiting={settled ? undefined : ""}
           >

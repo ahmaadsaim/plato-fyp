@@ -89,10 +89,10 @@ export function useDish(product: ProductData, currency: string) {
 }
 
 /** Fills its box. `eager` is for the picture at the top of the page; a dead link shows the placeholder. */
-export function Photo({ src, alt, className = "", sizes, eager, edit }: { src?: string; alt: string; className?: string; sizes: string; eager?: boolean; /** The setting this picture comes from, so the theme editor can swap it. */ edit?: string }) {
-  const [failed, setFailed] = useState<string>();
+export function Photo({ src, fallbacks, alt, className = "", sizes, eager, edit }: { src?: string; /** Tried in order when `src` (then each earlier one) fails to load. */ fallbacks?: string[]; alt: string; className?: string; sizes: string; eager?: boolean; /** The setting this picture comes from, so the theme editor can swap it. */ edit?: string }) {
+  const [failed, setFailed] = useState<string[]>([]);
   const editable = useImageEdit(edit);
-  const shown = src && src !== failed ? src : "/placeholder.svg";
+  const shown = [src, ...(fallbacks ?? [])].find((url) => url && !failed.includes(url)) ?? "/placeholder.svg";
   return (
     <MediaImage
       src={shown}
@@ -102,7 +102,7 @@ export function Photo({ src, alt, className = "", sizes, eager, edit }: { src?: 
       sizes={sizes}
       loading={eager ? "eager" : "lazy"}
       fetchPriority={eager ? "high" : "auto"}
-      onError={() => setFailed(src)}
+      onError={() => shown !== "/placeholder.svg" && setFailed((list) => [...list, shown])}
       className={`object-cover ${className}`}
       {...editable}
     />

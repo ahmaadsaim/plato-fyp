@@ -34,8 +34,12 @@ export function SignupForm({
         {isPending && (
           <ProcessingScreen
             variant="overlay"
-            title="Creating your account"
-            description="We’re securely setting up your Plato workspace."
+            title={googleRegistration ? "Creating your account" : "Sending your code"}
+            description={
+              googleRegistration
+                ? "We’re securely setting up your Plato workspace."
+                : "We’re emailing you a 6-digit code to verify your address."
+            }
           />
         )}
         <div>
@@ -100,9 +104,17 @@ export function SignupForm({
               />
             )}
 
-            <AuthSubmitButton pending={isPending} pendingLabel="Creating your account…">
+            <AuthSubmitButton
+              pending={isPending}
+              pendingLabel={googleRegistration ? "Creating your account…" : "Sending your code…"}
+            >
               {googleRegistration ? "Create my account" : "Create account"}
             </AuthSubmitButton>
+            {!googleRegistration && (
+              <p className="-mt-2 text-center text-xs text-zinc-400">
+                We&apos;ll email you a 6-digit code to verify your address.
+              </p>
+            )}
           </form>
         </div>
 

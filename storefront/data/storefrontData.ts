@@ -219,9 +219,13 @@ function toCatalog(menu: PublishedMenu | null): StoreCatalog {
 
   const categories: CategoryData[] = menu.categories.map((category) => {
     const items = products.filter((p) => p.categoryId === category.id);
+    // A category has no picture of its own, so it borrows its dishes' photos. All of them are kept
+    // in order: if one link is dead the theme moves on to the next instead of showing a blank.
+    const photos = [...new Set([category.image, ...items.map((p) => p.image)].filter((src): src is string => !!src))];
     return {
       ...category,
-      image: category.image || items.find((p) => p.image)?.image,
+      image: photos[0],
+      fallbackImages: photos.slice(1),
       itemCount: items.length,
     };
   });

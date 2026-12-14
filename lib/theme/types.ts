@@ -217,6 +217,8 @@ export interface CategoryData {
   description: string;
   icon?: string;
   image?: string;
+  /** More pictures to try, in order, if `image` fails to load (the category's other dish photos). */
+  fallbackImages?: string[];
   itemCount?: number;
 }
 

@@ -6,6 +6,7 @@ const messages: Record<string, string> = {
   google_cancelled: "Google sign-in was cancelled.",
   google_account_not_found: "No Plato account was found. Continue to sign up to create one.",
   google_registration_expired: "Your Google signup link expired. Continue with Google to start again.",
+  verification_expired: "Your email verification expired. Sign up again, or log in, to get a new code.",
   google_email_in_use: "This Google account is already connected to a different Plato account. Sign in with that account or contact support.",
 };
 

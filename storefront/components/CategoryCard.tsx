@@ -1,5 +1,5 @@
 import React from "react";
-import Image from "@/components/ui/MediaImage";
+import { Photo } from "@/storefront/designs/shared";
 import type { CategoryData } from "@/lib/theme/types";
 
 export interface CategoryCardProps {
@@ -36,13 +36,12 @@ export function CategoryCard({
       {/* Category Image */}
       <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden mb-3 border-2 border-black/10 shadow-inner transition-colors">
         {category.image ? (
-          <Image
+          <Photo
             src={category.image}
+            fallbacks={category.fallbackImages}
             alt={category.name}
-            fill
-            unoptimized
             sizes="96px"
-            className="object-cover transition-transform duration-500 group-hover:scale-110"
+            className="transition-transform duration-500 group-hover:scale-110"
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-2xl bg-black/5">

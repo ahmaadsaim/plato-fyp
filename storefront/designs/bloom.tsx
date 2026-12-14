@@ -98,7 +98,7 @@ function Categories({ settings = {}, categories }: Props) {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {categories.slice(0, 5).map((category) => (
             <a key={category.id} href="#menu-section" className="flex items-center gap-3 rounded-full border p-2 pr-4 transition-shadow hover:shadow-md" style={{ background: c.card, borderColor: c.border }}>
-              <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full"><Photo src={category.image} alt="" sizes="48px" /></span>
+              <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full"><Photo src={category.image} fallbacks={category.fallbackImages} alt="" sizes="48px" /></span>
               <span className="min-w-0 text-sm font-semibold leading-tight">{category.name}</span>
             </a>
           ))}
