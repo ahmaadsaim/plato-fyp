@@ -1,7 +1,7 @@
 import { pool } from "@/lib/db";
 import { AiError, getAiConfig, streamChat, type Message } from "./openai";
 import { readMenuImage } from "./menuImport";
-import { runTool, toolSpecs, type AssistantCard, type ToolContext } from "./tools";
+import { runTool, TOOLS, toolSpecs, type AssistantCard, type ToolContext } from "./tools";
 
 export type AssistantAction = "product" | "theme";
 
@@ -43,6 +43,10 @@ export async function streamAnswer(
   hooks: { onToken: (piece: string) => void; onStep: (text: string) => void; onCard: (card: AssistantCard) => void }
 ): Promise<string> {
   const { userId, storeName } = context;
+  const tools = toolSpecs(context);
+  const limited = TOOLS.some((tool) => !context.can(tool.panel))
+    ? "\nThis person is on the store's staff and can see only part of it. If no tool gives what they ask for, say their role does not include it and to ask the owner."
+    : "";
   const config = getAiConfig();
   if (!config) throw new AiError("The AI is not set up yet.");
 
@@ -55,7 +59,7 @@ export async function streamAnswer(
   }
 
   const messages: Message[] = [
-    { role: "system", content: `${SYSTEM_PROMPT}\nThe store is called "${storeName.slice(0, 60)}". Now: ${new Date().toISOString()}.` },
+    { role: "system", content: `${SYSTEM_PROMPT}\nThe store is called "${storeName.slice(0, 60)}". Now: ${new Date().toISOString()}.${limited}` },
     ...history.slice(-3).flatMap((e) => [
       { role: "user" as const, content: e.prompt.slice(0, 300) },
       { role: "assistant" as const, content: e.text.slice(0, 600) },
@@ -69,7 +73,7 @@ export async function streamAnswer(
     let text = "";
     // The model may look things up a few times (orders, then the menu) before it answers.
     for (let round = 0; round < 4; round++) {
-      const answer = await streamChat(config, messages, MAX_OUTPUT_TOKENS(), hooks.onToken, round < 3 ? toolSpecs() : undefined);
+      const answer = await streamChat(config, messages, MAX_OUTPUT_TOKENS(), hooks.onToken, round < 3 && tools.length ? tools : undefined);
       promptTokens += answer.promptTokens;
       completionTokens += answer.completionTokens;
       if (!answer.toolCalls.length) {

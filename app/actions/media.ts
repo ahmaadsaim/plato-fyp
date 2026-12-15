@@ -5,13 +5,17 @@ import { requireUser } from "@/lib/auth";
 import { createUploadTicket, getCloudinaryConfig } from "@/lib/media/cloudinary";
 import { addImage, listImages, MediaError, removeImage } from "@/lib/media/repository";
 import type { UploadResult } from "@/lib/media/types";
-import { getTenantBySlugForUser } from "@/lib/tenant/repository";
+import { getStoreForPanel, NO_ACCESS } from "@/lib/access/store";
+import type { Panel } from "@/lib/access/panels";
 
-/** Every action here works only on a store owned by the signed-in user. */
-async function requireStore(slug: string) {
+/** The panels with a picture picker: their users can see the library and add to it, but not delete. */
+const PICKERS: Panel[] = ["restaurant-media", "restaurant-menu", "restaurant-details", "restaurant-theme"];
+
+/** Every action here works only on a store the signed-in user owns, or whose panels their role opens. */
+async function requireStore(slug: string, panels: Panel[] = PICKERS) {
   const user = await requireUser();
-  const tenant = await getTenantBySlugForUser(slug, user.id);
-  if (!tenant) throw new MediaError("Store not found.");
+  const tenant = await getStoreForPanel(slug, user.id, ...panels);
+  if (!tenant) throw new MediaError(NO_ACCESS);
   return tenant;
 }
 
@@ -50,7 +54,7 @@ export async function saveUploadAction(slug: string, result: UploadResult, name:
 
 export async function deleteImageAction(slug: string, id: string) {
   try {
-    const tenant = await requireStore(slug);
+    const tenant = await requireStore(slug, ["restaurant-media"]);
     await removeImage(tenant.id, id);
     revalidatePath("/", "layout");
     return { success: true as const };

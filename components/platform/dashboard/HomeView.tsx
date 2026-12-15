@@ -3,6 +3,7 @@
 import React, { useRef } from "react";
 import { Composer } from "./Composer";
 import { FOOD } from "../landing/foodPhotos";
+import type { Panel } from "@/lib/access/panels";
 
 export interface AssistantRequest {
   prompt: string;
@@ -16,6 +17,7 @@ export function HomeView({
   userName,
   storeName,
   storeUrl,
+  canOpen,
   onAsk,
   onAddProduct,
   onChooseTheme,
@@ -23,18 +25,21 @@ export function HomeView({
   userName: string;
   storeName: string;
   storeUrl: string;
+  canOpen: (panel: Panel) => boolean;
   onAsk: (request: AssistantRequest) => void;
   onAddProduct: () => void;
   onChooseTheme: () => void;
 }) {
   const cardFileRef = useRef<HTMLInputElement>(null);
+  const canSell = canOpen("restaurant-menu");
+  const canDesign = canOpen("restaurant-theme");
 
   return (
     <div className="max-w-4xl mx-auto pt-16 pb-12">
       <h1 className="text-center text-3xl sm:text-4xl font-semibold tracking-tight text-zinc-900 leading-snug">
         Welcome back, {userName}
         <br />
-        Let’s set up{" "}
+        {canSell || canDesign ? "Let’s set up" : "You’re working in"}{" "}
         <a
           href={storeUrl}
           target="_blank"
@@ -48,6 +53,7 @@ export function HomeView({
       <div className="mt-10 max-w-2xl mx-auto">
         <Composer
           placeholder="Help me get started"
+          canOpen={canOpen}
           onAddProduct={onAddProduct}
           onSubmit={({ prompt, file, kind }) =>
             onAsk({ prompt, menuCard: kind === "menu" ? file : undefined, reference: kind === "reference" ? file : undefined })
@@ -55,9 +61,9 @@ export function HomeView({
         />
       </div>
 
-      <h2 className="mt-16 mb-4 text-sm font-semibold text-zinc-900">Start building your store</h2>
+      {(canSell || canDesign) && <h2 className="mt-16 mb-4 text-sm font-semibold text-zinc-900">Start building your store</h2>}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <SetupCard
+        {canSell && <SetupCard
           title="Add something to sell"
           text="A name, a price and a photo is enough to start selling. Add detail later."
           action="Add product"
@@ -70,9 +76,9 @@ export function HomeView({
           <span className="relative w-24 h-24 rounded-2xl border border-dashed border-zinc-300 bg-white shadow-md flex items-center justify-center text-2xl text-zinc-400">
             +
           </span>
-        </SetupCard>
+        </SetupCard>}
 
-        <SetupCard
+        {canSell && <SetupCard
           title="Import your menu card"
           text="Attach a photo of your printed menu to add many items at once."
           action="Upload menu card"
@@ -87,9 +93,9 @@ export function HomeView({
               </span>
             ))}
           </span>
-        </SetupCard>
+        </SetupCard>}
 
-        <SetupCard
+        {canDesign && <SetupCard
           title="Choose your store design"
           text="Start with a free theme. You can refine it once you are selling."
           action="Choose theme"
@@ -105,7 +111,7 @@ export function HomeView({
               Aa
             </span>
           </span>
-        </SetupCard>
+        </SetupCard>}
       </div>
       <input
         ref={cardFileRef}

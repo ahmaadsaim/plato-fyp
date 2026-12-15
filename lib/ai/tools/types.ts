@@ -1,3 +1,5 @@
+import type { Panel } from "@/lib/access/panels";
+
 /**
  * A tool is something the assistant can look up or do for the store owner.
  * Each tool lives in its own file in this folder and is listed in index.ts.
@@ -7,6 +9,8 @@ export interface ToolContext {
   tenantId: string;
   userId: string;
   storeName: string;
+  /** Whether the person asking can open a panel. The owner can open all of them. */
+  can: (panel: Panel) => boolean;
 }
 
 /** What the panel draws under an answer, so the text itself can stay short. */
@@ -33,6 +37,8 @@ export type MenuCard = { type: "menu"; symbol: string; items: { name: string; de
 
 export interface AiTool {
   name: string;
+  /** The dashboard panel that shows the same data. People who can't open it can't use the tool. */
+  panel: Panel;
   /** Tells the model when to use it. */
   description: string;
   /** JSON schema of the arguments. */

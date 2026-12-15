@@ -1,7 +1,9 @@
 "use server";
 
 import { requireUser } from "@/lib/auth";
-import { getTenantBySlug, getTenantBySlugForUser } from "@/lib/tenant/repository";
+import { getStoreAccess, getStoreForPanel, NO_ACCESS } from "@/lib/access/store";
+import { getTenantBySlug } from "@/lib/tenant/repository";
+import { nextStep } from "@/components/platform/orders/orderFlow";
 import { getTrackedOrder } from "@/lib/orders/track";
 import { loadPosMenu, loadStoreBrand } from "@/lib/orders/posMenu";
 import {
@@ -12,9 +14,27 @@ import {
   placePosOrder,
   setOrderStatus,
   type OrderInput,
+  type OrdersData,
   type OrderStatus,
   type PosOrderInput,
 } from "@/lib/orders/repository";
+
+function kitchenTickets(data: OrdersData): OrdersData {
+  return {
+    ...data,
+    orders: data.orders
+      .filter((order) => order.status !== "completed" && order.status !== "cancelled")
+      .map((order) => ({
+        ...order,
+        customerPhone: "",
+        address: "",
+        subtotal: 0,
+        deliveryFee: 0,
+        total: 0,
+        items: order.items.map((item) => ({ ...item, unitPrice: 0, lineTotal: 0 })),
+      })),
+  };
+}
 
 /** Called by a store's checkout. Anyone can place an order; the store is found by its address. */
 export async function placeOrderAction(slug: string, input: OrderInput) {
@@ -30,12 +50,12 @@ export async function placeOrderAction(slug: string, input: OrderInput) {
   }
 }
 
-/** The owner's sales, orders and weekly totals. */
+/** The store's sales, orders and weekly totals. */
 export async function getSalesAction(slug: string) {
   try {
     const user = await requireUser();
-    const tenant = await getTenantBySlugForUser(slug, user.id);
-    if (!tenant) return { success: false as const, error: "Store not found." };
+    const tenant = await getStoreForPanel(slug, user.id, "sales");
+    if (!tenant) return { success: false as const, error: NO_ACCESS };
     return { success: true as const, data: await getSales(tenant.id) };
   } catch (error) {
     console.error("[orders]", error);
@@ -47,9 +67,11 @@ export async function getSalesAction(slug: string) {
 export async function getOrdersAction(slug: string) {
   try {
     const user = await requireUser();
-    const tenant = await getTenantBySlugForUser(slug, user.id);
-    if (!tenant) return { success: false as const, error: "Store not found." };
-    return { success: true as const, data: await getOrders(tenant.id) };
+    const access = await getStoreAccess(slug, user.id);
+    if (!access || !(access.can("orders") || access.can("kds"))) return { success: false as const, error: NO_ACCESS };
+    const data = await getOrders(access.tenant.id);
+    // The kitchen alone gets its open tickets, without customers' contact details or money.
+    return { success: true as const, data: access.can("orders") ? data : kitchenTickets(data) };
   } catch (error) {
     console.error("[orders]", error);
     return { success: false as const, error: "Your orders could not be loaded." };
@@ -60,8 +82,8 @@ export async function getOrdersAction(slug: string) {
 export async function getPosMenuAction(slug: string) {
   try {
     const user = await requireUser();
-    const tenant = await getTenantBySlugForUser(slug, user.id);
-    if (!tenant) return { success: false as const, error: "Store not found." };
+    const tenant = await getStoreForPanel(slug, user.id, "pos");
+    if (!tenant) return { success: false as const, error: NO_ACCESS };
     return { success: true as const, ...(await loadPosMenu(tenant)) };
   } catch (error) {
     console.error("[orders]", error);
@@ -73,8 +95,8 @@ export async function getPosMenuAction(slug: string) {
 export async function getStoreBrandAction(slug: string) {
   try {
     const user = await requireUser();
-    const tenant = await getTenantBySlugForUser(slug, user.id);
-    if (!tenant) return { success: false as const, error: "Store not found." };
+    const tenant = await getStoreForPanel(slug, user.id, "kds", "pos");
+    if (!tenant) return { success: false as const, error: NO_ACCESS };
     return { success: true as const, brand: await loadStoreBrand(tenant) };
   } catch (error) {
     console.error("[orders]", error);
@@ -82,12 +104,12 @@ export async function getStoreBrandAction(slug: string) {
   }
 }
 
-/** Rings up an order on the till. Only the store's owner can use it. */
+/** Rings up an order on the till. */
 export async function placePosOrderAction(slug: string, input: PosOrderInput) {
   try {
     const user = await requireUser();
-    const tenant = await getTenantBySlugForUser(slug, user.id);
-    if (!tenant) return { success: false as const, error: "Store not found." };
+    const tenant = await getStoreForPanel(slug, user.id, "pos");
+    if (!tenant) return { success: false as const, error: NO_ACCESS };
     const { orderNumber, total } = await placePosOrder(tenant.id, input);
     return { success: true as const, orderNumber, total };
   } catch (error) {
@@ -100,9 +122,14 @@ export async function placePosOrderAction(slug: string, input: PosOrderInput) {
 export async function updateOrderStatusAction(slug: string, orderId: string, status: OrderStatus) {
   try {
     const user = await requireUser();
-    const tenant = await getTenantBySlugForUser(slug, user.id);
-    if (!tenant) return { success: false as const, error: "Store not found." };
-    await setOrderStatus(tenant.id, orderId, status);
+    const access = await getStoreAccess(slug, user.id);
+    if (!access || !(access.can("orders") || access.can("kds"))) return { success: false as const, error: NO_ACCESS };
+    // The kitchen display only moves open tickets to their next stage; cancelling or reopening belongs to Orders.
+    if (!access.can("orders")) {
+      const ticket = (await getOrders(access.tenant.id)).orders.find((order) => order.id === orderId);
+      if (!ticket || nextStep(ticket)?.status !== status) return { success: false as const, error: "This ticket can't be moved there. It may have changed on another screen." };
+    }
+    await setOrderStatus(access.tenant.id, orderId, status);
     return { success: true as const };
   } catch (error) {
     if (error instanceof OrderError) return { success: false as const, error: error.message };

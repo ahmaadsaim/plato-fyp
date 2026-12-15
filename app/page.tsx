@@ -5,6 +5,7 @@ import { getStorefrontData } from "@/storefront/data/storefrontData";
 import { Storefront } from "@/storefront/Storefront";
 import { PlatformLanding } from "@/components/platform/landing/PlatformLanding";
 import { getAvailableThemes } from "@/lib/theme/repository";
+import { getPublicAssistant } from "@/lib/store/assistant";
 
 interface HomePageProps {
   searchParams?: Promise<{ tenant?: string }>;
@@ -24,13 +25,11 @@ export default async function HomePage(props: HomePageProps) {
 
   // 2. If tenant resolved, render the public tenant storefront (NO LOGIN REQUIRED)
   if (tenant) {
-    const storefrontData = await getStorefrontData(
-      tenant.id,
-      tenant.slug,
-      tenant.name,
-      tenant.theme_id
-    );
-    return <Storefront data={storefrontData} />;
+    const [storefrontData, assistant] = await Promise.all([
+      getStorefrontData(tenant.id, tenant.slug, tenant.name, tenant.theme_id),
+      getPublicAssistant(tenant.id),
+    ]);
+    return <Storefront data={storefrontData} assistant={assistant} />;
   }
 
   // 3. Otherwise, render the platform landing page.

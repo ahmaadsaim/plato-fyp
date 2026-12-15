@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
+import { canUsePanelAnywhere, NO_ACCESS } from "@/lib/access/store";
 import {
   createThemeFromReference,
   CustomThemeError,
@@ -17,10 +18,17 @@ function failure(error: unknown, fallback: string) {
   return { success: false as const, error: fallback };
 }
 
+/** The signed-in person, unless they are staff whose roles do not open Theme & Design. */
+async function requireDesigner() {
+  const user = await requireUser();
+  if (!(await canUsePanelAnywhere(user.id, "restaurant-theme"))) throw new CustomThemeError(NO_ACCESS);
+  return user;
+}
+
 /** Reads a reference picture with the AI and returns a private draft theme with its quality checks. */
 export async function generateThemeAction(image: string, note: string) {
   try {
-    const user = await requireUser();
+    const user = await requireDesigner();
     const made = await createThemeFromReference(user, image, note);
     const theme = await getThemeSummary(made.themeId, user.id);
     if (!theme) return { success: false as const, error: "The theme was made but could not be loaded." };
@@ -36,7 +44,7 @@ export async function publishThemeAction(
   input: { name: string; description: string; visibility: "public" | "private" }
 ) {
   try {
-    const user = await requireUser();
+    const user = await requireDesigner();
     await publishTheme(user.id, themeId, input);
     revalidatePath("/dashboard");
     const theme = await getThemeSummary(themeId, user.id);
@@ -48,7 +56,7 @@ export async function publishThemeAction(
 
 export async function discardThemeAction(themeId: string) {
   try {
-    const user = await requireUser();
+    const user = await requireDesigner();
     await discardDraft(user.id, themeId);
     return { success: true as const };
   } catch (error) {
@@ -58,7 +66,7 @@ export async function discardThemeAction(themeId: string) {
 
 export async function setThemeVisibilityAction(themeId: string, visibility: "public" | "private") {
   try {
-    const user = await requireUser();
+    const user = await requireDesigner();
     await setVisibility(user.id, themeId, visibility);
     revalidatePath("/dashboard");
     return { success: true as const, theme: await getThemeSummary(themeId, user.id) };
@@ -70,7 +78,7 @@ export async function setThemeVisibilityAction(themeId: string, visibility: "pub
 /** Every public theme, most used first. */
 export async function getThemeLibraryAction(search: string) {
   try {
-    const user = await requireUser();
+    const user = await requireDesigner();
     return { success: true as const, themes: await getThemeLibrary(user.id, search.slice(0, 60)) };
   } catch (error) {
     return failure(error, "The theme library could not be loaded.");

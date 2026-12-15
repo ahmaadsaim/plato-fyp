@@ -10,13 +10,13 @@ import type { AiTool, AssistantCard, ToolContext } from "./types";
  */
 export const TOOLS: AiTool[] = [listOrders, salesSummary, listProducts, storeInfo];
 
-/** The tools in the form OpenAI expects. */
-export const toolSpecs = () =>
-  TOOLS.map((tool) => ({ type: "function" as const, function: { name: tool.name, description: tool.description, parameters: tool.parameters } }));
+/** The tools this person may use, in the form OpenAI expects. */
+export const toolSpecs = (context: ToolContext) =>
+  TOOLS.filter((tool) => context.can(tool.panel)).map((tool) => ({ type: "function" as const, function: { name: tool.name, description: tool.description, parameters: tool.parameters } }));
 
 /** Runs one tool the model asked for. Errors are handed back as text so the model can explain them. */
 export async function runTool(context: ToolContext, name: string, rawArguments: string): Promise<{ result: string; step: string; card?: AssistantCard }> {
-  const tool = TOOLS.find((candidate) => candidate.name === name);
+  const tool = TOOLS.find((candidate) => candidate.name === name && context.can(candidate.panel));
   if (!tool) return { result: JSON.stringify({ error: "Unknown tool" }), step: "Working" };
   try {
     const args = rawArguments ? (JSON.parse(rawArguments) as Record<string, unknown>) : {};

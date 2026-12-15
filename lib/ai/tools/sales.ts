@@ -5,6 +5,7 @@ import { NO_ARGS } from "./types";
 /** Revenue, order counts and the last seven days. */
 export const salesSummary: AiTool = {
   name: "sales_summary",
+  panel: "sales",
   description:
     "Revenue and order numbers: today, the last 7 days, the average order and how many orders wait for the owner. Use it for questions about sales, income or how the store is doing.",
   step: "Adding up your sales",

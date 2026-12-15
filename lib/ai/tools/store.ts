@@ -5,6 +5,7 @@ import { NO_ARGS } from "./types";
 /** The store's own details: address of the website, delivery fee, theme. */
 export const storeInfo: AiTool = {
   name: "store_info",
+  panel: "restaurant-details",
   description: "The store's basic details: web address, delivery fee, estimated delivery time, theme and whether the menu is saved. Use it for questions about the store's settings.",
   step: "Reading your store details",
   parameters: NO_ARGS,

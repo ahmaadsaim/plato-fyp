@@ -10,6 +10,9 @@ erDiagram
   users ||--o{ sessions : has
   users ||--o{ tenants : owns
   themes ||--o{ tenants : "chosen by"
+  tenants ||--o{ store_roles : defines
+  tenants ||--o{ store_staff : employs
+  store_roles |o--o{ store_staff : "given to"
   tenants ||--|| store_settings : has
   tenants ||--o| theme_overrides : customises
   tenants ||--o{ branches : has
@@ -54,6 +57,8 @@ add-on groups, opening-hour rows, banners, promo codes or reviews.
 
 ## Rules to follow in application code
 
+- Everything behind a dashboard panel checks access with `getStoreForPanel` (`lib/access/store.ts`): the owner
+  passes, staff only when their role lists the panel. Things only the owner may do use `getTenantBySlugForUser`.
 - Read menus from the `storefront_products` view: `final_price` already applies a running discount.
 - To remove a product, set `archived_at`. A product that has been ordered cannot be deleted.
 - Before deleting a category, move its products elsewhere or clear their `category_id`, archived ones included.
@@ -64,5 +69,5 @@ add-on groups, opening-hour rows, banners, promo codes or reviews.
 
 ## Not modelled yet
 
-POS terminals, kitchen stations, ingredient inventory, staff accounts and roles, loyalty,
+POS terminals, kitchen stations, ingredient inventory, loyalty,
 forecasting, and subscription billing. The app has no screens for these yet.

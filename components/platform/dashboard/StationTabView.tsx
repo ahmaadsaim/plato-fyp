@@ -15,7 +15,7 @@ const COPY = {
 };
 
 /** The till inside the dashboard, in the store's own theme. */
-function EmbeddedPos({ slug, onOpenProducts }: { slug: string; onOpenProducts: () => void }) {
+function EmbeddedPos({ slug, onOpenProducts }: { slug: string; onOpenProducts?: () => void }) {
   const { menu, error } = usePosMenu(slug);
   if (!menu) return <p className="p-6 text-sm text-zinc-500">{error ?? "Loading the menu..."}</p>;
   return (
@@ -49,7 +49,7 @@ function EmbeddedKds({ slug }: { slug: string }) {
 }
 
 /** The POS or kitchen display inside the dashboard, with a link that opens it full screen on its own page. */
-export function StationTabView({ kind, slug, onOpenProducts }: { kind: "pos" | "kds"; slug: string; onOpenProducts: () => void }) {
+export function StationTabView({ kind, slug, onOpenProducts }: { kind: "pos" | "kds"; slug: string; onOpenProducts?: () => void }) {
   const href = `/dashboard/${encodeURIComponent(slug)}/${kind}`;
   return (
     <div className="space-y-5">

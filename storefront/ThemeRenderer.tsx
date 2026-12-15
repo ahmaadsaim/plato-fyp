@@ -27,6 +27,8 @@ export interface ThemeRendererProps {
   productId?: string;
   /** The order shown on the tracking page. */
   track?: TrackedOrder;
+  /** Shown over the page in the theme's own colours (the store assistant). */
+  children?: React.ReactNode;
 }
 
 /** Pages a theme's layout does not describe still get a top bar, their content and a footer. */
@@ -67,6 +69,7 @@ export function ThemeRenderer({
   className = "",
   productId,
   track,
+  children,
 }: ThemeRendererProps) {
   // 1. Resolve tokens into CSS custom properties
   const cssVariables = useMemo(() => {
@@ -122,7 +125,10 @@ export function ThemeRenderer({
       style={cssVariables}
       className={`theme-container ${fontVariables} min-h-screen w-full transition-colors duration-300 ${className}`}
     >
-      <PageProvider value={{ page: pageKey, productId, track }}>{renderTemplate(sections)}</PageProvider>
+      <PageProvider value={{ page: pageKey, productId, track }}>
+        {renderTemplate(sections)}
+        {children}
+      </PageProvider>
     </div>
   );
 }

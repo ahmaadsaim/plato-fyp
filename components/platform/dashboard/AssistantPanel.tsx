@@ -11,6 +11,7 @@ import { Composer } from "./Composer";
 import { AssistantCardView, RichText } from "./AssistantCards";
 import type { AssistantCard } from "@/lib/ai/tools/types";
 import { shrinkImage } from "./shrinkImage";
+import type { Panel } from "@/lib/access/panels";
 
 type Intent = "bulk" | "design" | "item" | "other";
 
@@ -79,6 +80,7 @@ function load(): Exchange[] {
 export function AssistantPanel({
   storeName,
   storeSlug,
+  canOpen,
   request,
   onRequestHandled,
   onClose,
@@ -93,6 +95,7 @@ export function AssistantPanel({
   storeName: string;
   /** The store the assistant looks things up for (orders, sales, menu). */
   storeSlug: string;
+  canOpen: (panel: Panel) => boolean;
   /** A question to answer as soon as the panel is open. Each one has its own `nonce`. */
   request: (AssistantRequest & { nonce: number }) | null;
   /** Called once the question has been taken, so it is never answered a second time. */
@@ -343,7 +346,7 @@ export function AssistantPanel({
                   </div>
                 )}
 
-                {!exchange.pending && !exchange.theme && exchange.action && (
+                {!exchange.pending && !exchange.theme && exchange.action && canOpen(exchange.action === "theme" ? "restaurant-theme" : "restaurant-menu") && (
                   <button
                     type="button"
                     onClick={() => (exchange.action === "product" ? onAddProduct() : onChooseTheme())}
@@ -363,6 +366,7 @@ export function AssistantPanel({
         <Composer
           busy={busy}
           menuOpensUp
+          canOpen={canOpen}
           onAddProduct={onAddProduct}
           onSubmit={({ prompt, file, kind }) =>
             void answer({ prompt, menuCard: kind === "menu" ? file : undefined, reference: kind === "reference" ? file : undefined })

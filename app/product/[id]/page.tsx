@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { getPublicAssistant } from "@/lib/store/assistant";
 import { resolveTenant } from "@/lib/tenant";
 import { getStorefrontData } from "@/storefront/data/storefrontData";
 import { Storefront } from "@/storefront/Storefront";
@@ -17,8 +18,11 @@ export default async function ProductPage(props: {
   if (!tenant && searchParams?.tenant) tenant = await resolveTenant(searchParams.tenant);
   if (!tenant) notFound();
 
-  const data = await getStorefrontData(tenant.id, tenant.slug, tenant.name, tenant.theme_id);
+  const [data, assistant] = await Promise.all([
+    getStorefrontData(tenant.id, tenant.slug, tenant.name, tenant.theme_id),
+    getPublicAssistant(tenant.id),
+  ]);
   if (!data.products.some((product) => product.id === id)) notFound();
 
-  return <Storefront data={data} page="product" productId={id} />;
+  return <Storefront data={data} page="product" productId={id} assistant={assistant} />;
 }

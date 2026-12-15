@@ -6,6 +6,7 @@ const OPEN: OrderStatus[] = ["pending", "confirmed", "preparing", "ready", "out_
 /** Lists the store's orders, by default the ones that are not finished yet. */
 export const listOrders: AiTool = {
   name: "list_orders",
+  panel: "orders",
   description:
     "List the store's orders. Use it for questions like 'which orders are not completed', 'any new orders', 'what did Ali order' or 'show cancelled orders'. Newest first.",
   step: "Checking your orders",

@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
-import { getTenantBySlugForUser } from "@/lib/tenant/repository";
+import { getStoreForPanel } from "@/lib/access/store";
 import { canStoreSecrets } from "@/lib/crypto";
 import { GMAIL_SCOPE } from "@/lib/integrations/mail";
 
@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
   if (!user) return NextResponse.redirect(new URL("/login", appUrl || request.url));
 
   const slug = request.nextUrl.searchParams.get("slug") ?? "";
-  const tenant = await getTenantBySlugForUser(slug, user.id);
+  const tenant = await getStoreForPanel(slug, user.id, "integrations");
   if (!tenant) return back("error");
   if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET || !appUrl || !canStoreSecrets()) return back("not_configured");
 

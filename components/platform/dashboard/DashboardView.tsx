@@ -29,6 +29,8 @@ import { PlatoWordmark } from "@/components/ui/PlatoWordmark";
 import { DarkBackdrop, trackCursorGlow } from "@/components/ui/DarkBackdrop";
 import type { ThemeSummary } from "@/lib/theme/types";
 import { rememberStore } from "@/lib/selected-store";
+import { PANELS, type StaffAccess } from "@/lib/access/panels";
+import { StaffRolesView } from "./StaffRolesView";
 
 export type DashboardTab =
   | "home"
@@ -42,7 +44,8 @@ export type DashboardTab =
   | "restaurant-theme"
   | "restaurant-details"
   | "restaurant-media"
-  | "integrations";
+  | "integrations"
+  | "staff";
 
 const SIDEBAR_KEY = "plato.sidebar-collapsed";
 const sidebarListeners = new Set<() => void>();
@@ -62,6 +65,8 @@ function writeSidebarCollapsed(collapsed: boolean) {
 interface DashboardViewProps {
   user: User;
   initialTenants: Tenant[];
+  /** By store id: stores the person works in as staff. A store that is not here is their own. */
+  staffAccess: Record<string, StaffAccess>;
   /** The store that was open last time, if any. */
   initialStoreSlug?: string;
   themes: ThemeSummary[];
@@ -74,6 +79,7 @@ interface DashboardViewProps {
 export function DashboardView({
   user,
   initialTenants,
+  staffAccess,
   initialStoreSlug,
   themes: initialThemes,
   platformDomain,
@@ -91,7 +97,16 @@ export function DashboardView({
   }, [selectedSlug]);
 
   // Active navigation view state
-  const [activeTab, setActiveTab] = useState<DashboardTab>(mailResult ? "integrations" : "home");
+  const [chosenTab, setActiveTab] = useState<DashboardTab>(mailResult ? "integrations" : "home");
+
+  // What the person may open here. Only for show: the server checks every request again.
+  const staffRole = selectedTenant ? staffAccess[selectedTenant.id] : undefined;
+  const canOpen = (tab: DashboardTab) => !staffRole || staffRole.panels.some((panel) => panel === tab);
+  // A tab their role does not open (after switching store, for example) becomes the first one it does.
+  // The theme editor hides the sidebar, so it only comes first when it is all they have.
+  const firstOpen = PANELS.find((panel) => panel.id !== "restaurant-theme" && canOpen(panel.id))?.id;
+  const activeTab: DashboardTab | null = canOpen(chosenTab) ? chosenTab : firstOpen ?? (canOpen("restaurant-theme") ? "restaurant-theme" : null);
+  const ownsAStore = tenants.length === 0 || tenants.some((t) => !staffAccess[t.id]);
   // On a fresh load, page entrances wait until the page has finished loading (see globals.css).
   const settled = usePageSettled();
 
@@ -146,7 +161,7 @@ export function DashboardView({
     // The wizard stays up after creating the first store, until the owner moves on.
     setOnboarding(tenants.length === 0);
     setMobileSidebarOpen(false);
-    if (tab === "restaurant-theme" && activeTab !== tab) setReturnTab(activeTab);
+    if (tab === "restaurant-theme" && activeTab && activeTab !== tab) setReturnTab(activeTab);
     setActiveTab(tab);
   };
 
@@ -245,12 +260,16 @@ export function DashboardView({
           <PlatoWordmark className="h-8 w-auto text-lime-400" />
         </button>
 
-        <ProductSearch
-          tenant={selectedTenant}
-          onSelectProduct={(itemId) => {
-            if (selectedTenant) openEditor(itemId);
-          }}
-        />
+        {canOpen("restaurant-menu") ? (
+          <ProductSearch
+            tenant={selectedTenant}
+            onSelectProduct={(itemId) => {
+              if (selectedTenant) openEditor(itemId);
+            }}
+          />
+        ) : (
+          <span />
+        )}
 
         <div className="justify-self-end">
           <AccountMenu
@@ -261,12 +280,18 @@ export function DashboardView({
               setEditRequest(null);
               setSelectedTenant(t);
             }}
-            onOpenCreate={() => {
-              // New stores go through the setup wizard, so they pick a plan too.
-              setMobileSidebarOpen(false);
-              setActiveTab("home");
-              setOnboarding(true);
-            }}
+            onOpenCreate={
+              ownsAStore
+                ? () => {
+                    // New stores go through the setup wizard, so they pick a plan too.
+                    setMobileSidebarOpen(false);
+                    // The wizard sits on Home, which the open store's role may not include.
+                    if (staffRole) setSelectedTenant(tenants.find((t) => !staffAccess[t.id]) ?? null);
+                    setActiveTab("home");
+                    setOnboarding(true);
+                  }
+                : undefined
+            }
             platformDomain={platformDomain}
             platformProtocol={platformProtocol}
           />
@@ -278,6 +303,7 @@ export function DashboardView({
         {!isThemeEditor && (
           <Sidebar
             activeTab={activeTab}
+            canOpen={canOpen}
             hasStore={!!selectedTenant}
             isCollapsed={isSidebarCollapsed}
             isMobileOpen={isMobileSidebarOpen}
@@ -304,6 +330,17 @@ export function DashboardView({
             className={isThemeEditor ? "flex flex-1 min-w-0" : "dash-enter space-y-8"}
             data-waiting={settled ? undefined : ""}
           >
+          {activeTab === null && (
+            <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center">
+              <h2 className="text-lg font-bold text-zinc-900">Nothing to open yet</h2>
+              <p className="mt-1 text-sm text-zinc-500">
+                You are on the staff of {selectedTenant?.name}, but your role does not open any panel. Ask the store&apos;s owner to change it, then reload this page.
+              </p>
+            </div>
+          )}
+
+          {activeTab === "staff" && selectedTenant && <StaffRolesView key={selectedTenant.id} slug={selectedTenant.slug} storeName={selectedTenant.name} />}
+
           {activeTab === "home" &&
             (selectedTenant && activeUrl && !isOnboarding ? (
               <HomeView
@@ -311,6 +348,7 @@ export function DashboardView({
                 userName={user.name}
                 storeName={selectedTenant.name}
                 storeUrl={activeUrl}
+                canOpen={canOpen}
                 onAsk={(request) => {
                   setAssistantRequest({ ...request, nonce: Date.now() });
                   setAssistantOpen(true);
@@ -351,7 +389,7 @@ export function DashboardView({
 
           {(activeTab === "kds" || activeTab === "pos") &&
             (selectedTenant ? (
-              <StationTabView key={`${activeTab}-${selectedTenant.slug}`} kind={activeTab} slug={selectedTenant.slug} onOpenProducts={() => navigate("restaurant-menu")} />
+              <StationTabView key={`${activeTab}-${selectedTenant.slug}`} kind={activeTab} slug={selectedTenant.slug} onOpenProducts={canOpen("restaurant-menu") ? () => navigate("restaurant-menu") : undefined} />
             ) : (
               <p className="text-sm text-zinc-500">Create a store first.</p>
             ))}
@@ -459,7 +497,7 @@ export function DashboardView({
                   platformDomain={platformDomain}
                   platformProtocol={platformProtocol}
                   onUpdateTenantName={handleUpdateTenantName}
-                  onRequestDelete={() => setTenantToDelete(selectedTenant)}
+                  onRequestDelete={staffRole ? undefined : () => setTenantToDelete(selectedTenant)}
                 />
               ) : (
                 <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center space-y-3">
@@ -480,10 +518,11 @@ export function DashboardView({
           </div>
         </main>
 
-        {assistantOpen && !isThemeEditor && (
+        {assistantOpen && !isThemeEditor && canOpen("home") && (
           <AssistantPanel
             storeName={selectedTenant?.name ?? ""}
             storeSlug={selectedTenant?.slug ?? ""}
+            canOpen={canOpen}
             request={assistantRequest}
             onRequestHandled={() => setAssistantRequest(null)}
             onClose={() => setAssistantOpen(false)}

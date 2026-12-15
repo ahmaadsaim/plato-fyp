@@ -7,11 +7,12 @@ import { DashboardView } from "@/components/platform/dashboard/DashboardView";
 import { getPlatformDomain } from "@/lib/platform";
 import { getAvailableThemes } from "@/lib/theme/repository";
 import { SELECTED_STORE_COOKIE } from "@/lib/selected-store";
+import { getStaffStores } from "@/lib/access/store";
+import type { StaffAccess } from "@/lib/access/panels";
 
 export default async function DashboardPage(props: { searchParams?: Promise<{ mail?: string }> }) {
   const { mail } = props.searchParams ? await props.searchParams : {};
   const user = await requireUser();
-  const themes = await getAvailableThemes(user.id);
   const lastStore = (await cookies()).get(SELECTED_STORE_COOKIE)?.value;
 
   let tenants: Tenant[] = [];
@@ -25,10 +26,25 @@ export default async function DashboardPage(props: { searchParams?: Promise<{ ma
     tenants = [];
   }
 
+  // Stores the person works in come after their own, with the panels their role opens there.
+  const staffStores = await getStaffStores(user.id);
+  const staffAccess: Record<string, StaffAccess> = Object.fromEntries(staffStores.map(({ tenant, access }) => [tenant.id, access]));
+  tenants = [...tenants, ...staffStores.map(({ tenant }) => tenant)];
+
+  // Someone designing another person's store also picks from that owner's themes.
+  const themes = await getAvailableThemes(user.id);
+  const owners = new Set(staffStores.filter(({ access }) => access.panels.includes("restaurant-theme")).map(({ tenant }) => tenant.user_id));
+  for (const owner of owners) {
+    for (const theme of await getAvailableThemes(owner)) {
+      if (!themes.some((known) => known.id === theme.id)) themes.push({ ...theme, mine: false });
+    }
+  }
+
   return (
     <DashboardView
       user={user}
       initialTenants={tenants}
+      staffAccess={staffAccess}
       initialStoreSlug={lastStore}
       themes={themes}
       platformDomain={getPlatformDomain()}

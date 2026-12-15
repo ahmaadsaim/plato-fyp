@@ -18,6 +18,7 @@ if (typeof globalThis.AggregateError === "function") {
 
 const globalForDb = globalThis as unknown as {
   pgPool: Pool | undefined;
+  schemaApplied: Promise<void> | undefined;
 };
 
 export const pool =
@@ -49,7 +50,9 @@ async function ensureDatabaseSchema() {
   }
 }
 
-void ensureDatabaseSchema();
+// Once per server process. Every route bundle loads this file, and running the schema again takes
+// table locks that can deadlock with a request that is writing at that moment.
+globalForDb.schemaApplied ??= ensureDatabaseSchema();
 
 interface InMemoryUser {
   id: string;

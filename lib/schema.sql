@@ -740,3 +740,61 @@ CREATE TABLE IF NOT EXISTS tenant_mail_connections (
   last_sent_at TIMESTAMPTZ,
   connected_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- ============================================================================
+-- Storefront assistant: the chat helper customers see on a store's website.
+-- No row means the defaults (on, "Plato Assistant").
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS store_assistants (
+  tenant_id UUID PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE,
+  enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  name TEXT NOT NULL DEFAULT 'Plato Assistant',
+  -- The owner's picture as a small data: URL. Empty means the default graphic.
+  icon TEXT NOT NULL DEFAULT '',
+  -- The text of the file the owner uploaded with their own facts and rules.
+  instructions TEXT NOT NULL DEFAULT '',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+ALTER TABLE store_assistants ALTER COLUMN icon SET DEFAULT '';
+ALTER TABLE store_assistants ADD COLUMN IF NOT EXISTS instructions_file TEXT NOT NULL DEFAULT '';
+
+-- One row per customer question, to cap spending and see what it cost. The visitor is a hash, never an address.
+CREATE TABLE IF NOT EXISTS store_assistant_runs (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  visitor_hash CHAR(64) NOT NULL,
+  prompt_tokens INTEGER NOT NULL DEFAULT 0,
+  completion_tokens INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_store_assistant_runs_recent ON store_assistant_runs(tenant_id, created_at DESC);
+
+-- ============================================================================
+-- Staff and roles. A store's owner is tenants.user_id and can open everything;
+-- everyone else gets only the dashboard panels of their role (lib/access).
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS store_roles (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  -- Panel ids from lib/access/panels.ts.
+  panels TEXT[] NOT NULL DEFAULT '{}',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (tenant_id, id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_store_roles_name ON store_roles(tenant_id, lower(name));
+
+-- Staff are known by email, so the owner can add someone before they sign up. Access starts once an
+-- account with that email exists and the email is verified. No role means no access.
+CREATE TABLE IF NOT EXISTS store_staff (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL CHECK (email = LOWER(email)),
+  role_id UUID,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (tenant_id, email),
+  FOREIGN KEY (tenant_id, role_id) REFERENCES store_roles(tenant_id, id) DEFERRABLE INITIALLY DEFERRED
+);
+CREATE INDEX IF NOT EXISTS idx_store_staff_email ON store_staff(email);
