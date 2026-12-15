@@ -11,7 +11,8 @@ interface AccountMenuProps {
   tenants: Tenant[];
   selectedTenant: Tenant | null;
   onSelectTenant: (tenant: Tenant) => void;
-  onOpenCreate: () => void;
+  /** Left out for people who only work in someone else's store. */
+  onOpenCreate?: () => void;
   platformDomain: string;
   platformProtocol: string;
 }
@@ -117,16 +118,18 @@ export function AccountMenu({
             })}
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setIsOpen(false);
-              onOpenCreate();
-            }}
-            className="w-full px-4 py-2 text-left text-xs font-semibold text-lime-700 hover:bg-zinc-50 cursor-pointer"
-          >
-            Add another restaurant
-          </button>
+          {onOpenCreate && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsOpen(false);
+                onOpenCreate();
+              }}
+              className="w-full px-4 py-2 text-left text-xs font-semibold text-lime-700 hover:bg-zinc-50 cursor-pointer"
+            >
+              Add another restaurant
+            </button>
+          )}
 
           <div className="mt-1 pt-3 pb-1 px-4 border-t border-zinc-100">
             <p className="truncate text-xs font-semibold text-zinc-900">{user.name}</p>

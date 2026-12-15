@@ -3,6 +3,8 @@
 import React from "react";
 import type { StorefrontData } from "@/lib/theme/types";
 import type { TrackedOrder } from "@/lib/orders/track";
+import type { PublicAssistant } from "@/lib/store/assistantSettings";
+import { StoreAssistant } from "./assistant/StoreAssistant";
 import { StoreProvider } from "./context/StoreContext";
 import { ThemeRenderer } from "./ThemeRenderer";
 
@@ -16,6 +18,8 @@ export interface StorefrontProps {
   sampleCart?: boolean;
   /** The order a customer is following, on the tracking page. */
   track?: TrackedOrder;
+  /** The store's chat assistant. Left out in previews, and when the owner switched it off. */
+  assistant?: PublicAssistant | null;
 }
 
 /**
@@ -24,7 +28,7 @@ export interface StorefrontProps {
  * 1. StoreProvider for cart, ordering, and branch state
  * 2. ThemeRenderer for dynamic JSON-driven layout, sections & design tokens
  */
-export function Storefront({ data, className = "", page = "home", productId, sampleCart, track }: StorefrontProps) {
+export function Storefront({ data, className = "", page = "home", productId, sampleCart, track, assistant }: StorefrontProps) {
   return (
     <StoreProvider initialConfig={data.storeConfig} sampleCart={sampleCart}>
       <ThemeRenderer
@@ -36,7 +40,9 @@ export function Storefront({ data, className = "", page = "home", productId, sam
         page={page}
         productId={productId}
         track={track}
-      />
+      >
+        {assistant && <StoreAssistant assistant={assistant} />}
+      </ThemeRenderer>
     </StoreProvider>
   );
 }

@@ -3,14 +3,20 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { requireUser } from "@/lib/auth";
-import { getTenantBySlugForUser } from "@/lib/tenant/repository";
+import { getStoreForPanel, NO_ACCESS } from "@/lib/access/store";
 import { canStoreSecrets } from "@/lib/crypto";
 import { sendMail } from "@/lib/mail";
+import { getAiConfig } from "@/lib/ai/openai";
+import { getAssistantSettings, saveAssistantInstructions, saveAssistantProfile } from "@/lib/store/assistant";
+import type { AssistantProfile, AssistantSettings } from "@/lib/store/assistantSettings";
+import { readInstructionsFile } from "@/lib/store/instructionsFile";
+import { StoreValidationError } from "@/lib/store/repository";
 import { getMailConnection, removeMailConnection, saveMailConnection, verifySmtp, type MailConnection } from "@/lib/integrations/mail";
 
-async function ownStore(slug: string) {
+/** The store, for its owner and for staff whose role opens Integrations. */
+async function allowedStore(slug: string) {
   const user = await requireUser();
-  const tenant = await getTenantBySlugForUser(slug, user.id);
+  const tenant = await getStoreForPanel(slug, user.id, "integrations");
   return tenant ? { user, tenant } : null;
 }
 
@@ -23,8 +29,8 @@ export interface MailStatus {
 }
 
 export async function getMailStatusAction(slug: string): Promise<{ success: true; status: MailStatus } | { success: false; error: string }> {
-  const own = await ownStore(slug);
-  if (!own) return { success: false, error: "Store not found." };
+  const own = await allowedStore(slug);
+  if (!own) return { success: false, error: NO_ACCESS };
   return {
     success: true,
     status: {
@@ -51,8 +57,8 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 /** Connects any address through its SMTP login (Outlook, Zoho, Yahoo, a company domain, ...). Checked before saving. */
 export async function connectSmtpAction(slug: string, input: { email: string; host: string; port: number; user: string; password: string; consent: boolean }) {
   try {
-    const own = await ownStore(slug);
-    if (!own) return { success: false as const, error: "Store not found." };
+    const own = await allowedStore(slug);
+    if (!own) return { success: false as const, error: NO_ACCESS };
     if (!input.consent) return { success: false as const, error: "Please tick the box to allow us to send order emails for your store." };
     if (!canStoreSecrets()) return { success: false as const, error: "Saving logins is not set up on this server (INTEGRATIONS_SECRET)." };
 
@@ -80,8 +86,8 @@ export async function connectSmtpAction(slug: string, input: { email: string; ho
 
 /** Sends a short message to the owner through the connected account, to prove it works. */
 export async function sendTestMailAction(slug: string) {
-  const own = await ownStore(slug);
-  if (!own) return { success: false as const, error: "Store not found." };
+  const own = await allowedStore(slug);
+  if (!own) return { success: false as const, error: NO_ACCESS };
   const connection = await getMailConnection(own.tenant.id);
   if (!connection) return { success: false as const, error: "Connect an email first." };
   const text = `This is a test from ${own.tenant.name}. Your customers' order emails will now come from ${connection.fromEmail}.`;
@@ -94,9 +100,50 @@ export async function sendTestMailAction(slug: string) {
   return { success: true as const, to: own.user.email };
 }
 
+/** The storefront assistant's settings, and whether this server has an AI to run it. */
+export async function getStoreAssistantAction(slug: string) {
+  try {
+    const own = await allowedStore(slug);
+    if (!own) return { success: false as const, error: NO_ACCESS };
+    return { success: true as const, settings: await getAssistantSettings(own.tenant.id), aiReady: getAiConfig() !== null };
+  } catch (error) {
+    console.error("[integrations]", error);
+    return { success: false as const, error: "The assistant's settings could not be loaded." };
+  }
+}
+
+async function changeAssistant(slug: string, change: (tenantId: string) => Promise<AssistantSettings>) {
+  try {
+    const own = await allowedStore(slug);
+    if (!own) return { success: false as const, error: NO_ACCESS };
+    return { success: true as const, settings: await change(own.tenant.id) };
+  } catch (error) {
+    if (error instanceof StoreValidationError) return { success: false as const, error: error.message };
+    console.error("[integrations]", error);
+    return { success: false as const, error: "The assistant could not be saved. Please try again." };
+  }
+}
+
+export async function saveStoreAssistantAction(slug: string, changes: Partial<AssistantProfile>) {
+  return changeAssistant(slug, (tenantId) => saveAssistantProfile(tenantId, changes));
+}
+
+/** Reads the uploaded file ("file" in the form) and uses its text as the assistant's instructions. */
+export async function uploadAssistantInstructionsAction(slug: string, form: FormData) {
+  return changeAssistant(slug, async (tenantId) => {
+    const file = form.get("file");
+    if (!(file instanceof File)) throw new StoreValidationError("Choose a file to upload.");
+    return saveAssistantInstructions(tenantId, await readInstructionsFile(file));
+  });
+}
+
+export async function removeAssistantInstructionsAction(slug: string) {
+  return changeAssistant(slug, (tenantId) => saveAssistantInstructions(tenantId, null));
+}
+
 export async function disconnectMailAction(slug: string) {
-  const own = await ownStore(slug);
-  if (!own) return { success: false as const, error: "Store not found." };
+  const own = await allowedStore(slug);
+  if (!own) return { success: false as const, error: NO_ACCESS };
   await removeMailConnection(own.tenant.id);
   return { success: true as const };
 }

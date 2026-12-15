@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { getTenantBySlugForUser } from "@/lib/tenant/repository";
+import { getStoreForPanel } from "@/lib/access/store";
 import { loadStoreBrand } from "@/lib/orders/posMenu";
 import { StationScreen } from "@/components/platform/orders/StationScreen";
 
@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Kitchen Display" };
 export default async function KdsPage(props: { params: Promise<{ slug: string }> }) {
   const { slug } = await props.params;
   const user = await requireUser();
-  const tenant = await getTenantBySlugForUser(slug, user.id);
+  const tenant = await getStoreForPanel(slug, user.id, "kds");
   if (!tenant) notFound();
   return <StationScreen kind="kds" slug={tenant.slug} brand={await loadStoreBrand(tenant)} />;
 }

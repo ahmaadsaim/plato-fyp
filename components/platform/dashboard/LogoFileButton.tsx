@@ -5,16 +5,16 @@ import React, { useRef } from "react";
 const MAX_EDGE = 512;
 
 /** Shrinks the chosen picture (SVG included) to a small image that fits in a save request. */
-async function toLogoDataUrl(file: File): Promise<string> {
+async function toLogoDataUrl(file: File, maxEdge: number): Promise<string> {
   const source = URL.createObjectURL(file);
   try {
     const image = new Image();
     image.src = source;
     await image.decode();
     // An SVG without its own size reports zero.
-    const width = image.naturalWidth || MAX_EDGE;
-    const height = image.naturalHeight || MAX_EDGE;
-    const scale = Math.min(1, MAX_EDGE / Math.max(width, height));
+    const width = image.naturalWidth || maxEdge;
+    const height = image.naturalHeight || maxEdge;
+    const scale = Math.min(1, maxEdge / Math.max(width, height));
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round(height * scale);
@@ -30,10 +30,13 @@ async function toLogoDataUrl(file: File): Promise<string> {
 export function LogoFileButton({
   label,
   disabled,
+  maxEdge = MAX_EDGE,
   onPick,
 }: {
   label: string;
   disabled?: boolean;
+  /** Longest side of the saved picture, in pixels. */
+  maxEdge?: number;
   onPick: (dataUrl: string) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -58,7 +61,7 @@ export function LogoFileButton({
           e.target.value = "";
           if (!file) return;
           try {
-            onPick(await toLogoDataUrl(file));
+            onPick(await toLogoDataUrl(file, maxEdge));
           } catch {
             alert("That file could not be read. Use a PNG, JPG, WebP or SVG picture.");
           }

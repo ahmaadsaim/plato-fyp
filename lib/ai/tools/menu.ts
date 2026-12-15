@@ -4,6 +4,7 @@ import type { AiTool } from "./types";
 /** The store's dishes with price and availability. */
 export const listProducts: AiTool = {
   name: "list_products",
+  panel: "restaurant-menu",
   description: "Look up the store's menu items with price, category and whether each is available. Use it for questions about dishes, prices or what is sold out.",
   step: "Looking at your menu",
   parameters: {

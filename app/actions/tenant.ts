@@ -2,12 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
+import { getStoreAccess, getStoreForPanel, NO_ACCESS } from "@/lib/access/store";
 import { getTenantUrl } from "@/lib/platform";
 import { createTenantForUser, getTenantBySlugForUser, normalizeThemeSource, updateTenantTheme } from "@/lib/tenant/repository";
 import { getTenantCustomization, saveTenantCustomization, type ThemeDraft } from "@/lib/store-config";
 import { getStorefrontData } from "@/storefront/data/storefrontData";
 import { getStoreMenu, getStoreProfile, saveStoreMenu, StoreValidationError } from "@/lib/store/repository";
 import type { StoreMenu } from "@/lib/store/types";
+import type { Tenant } from "@/lib/tenant";
 import { demoCategories, demoProducts } from "@/storefront/demo/demoData";
 import { deleteImageFiles, listImageFiles } from "@/lib/media/repository";
 import { canUseTheme } from "@/lib/theme/repository";
@@ -64,6 +66,15 @@ export async function createTenantAction(
   }
 }
 
+/** The fields the Store Details panel saves; every other field of a customization belongs to Theme & Design. */
+const DETAIL_FIELDS = ["name", "logo", "logoId", "currency", "cuisine", "phone", "address", "hours", "deliveryFee"];
+
+/** Staff can use what they could use themselves, and what the store's owner can use. */
+async function canUseThemeOnStore(themeId: string, userId: string, tenant: Tenant, includeOwnDrafts = false) {
+  if (await canUseTheme(themeId, userId, tenant.theme_id, includeOwnDrafts)) return true;
+  return userId !== tenant.user_id && canUseTheme(themeId, tenant.user_id, tenant.theme_id);
+}
+
 export async function updateTenantThemeAction(
   slug: string,
   themeId: string
@@ -76,20 +87,20 @@ export async function updateTenantThemeAction(
       return { success: false, error: `Invalid theme ID "${themeId}". Theme does not exist.` };
     }
 
-    const tenant = await getTenantBySlugForUser(slug, user.id);
+    const tenant = await getStoreForPanel(slug, user.id, "restaurant-theme");
     if (!tenant) {
-      return { success: false, error: "Tenant not found or not owned by this user." };
+      return { success: false, error: NO_ACCESS };
     }
 
-    if (!(await canUseTheme(themeId, user.id, tenant.theme_id))) {
+    if (!(await canUseThemeOnStore(themeId, user.id, tenant))) {
       return { success: false, error: "That theme is not available to you." };
     }
 
-    await updateTenantTheme(slug, themeId, user.id, normalizeThemeSource("LOCAL"));
+    await updateTenantTheme(slug, themeId, tenant.user_id, normalizeThemeSource("LOCAL"));
     await saveTenantCustomization(slug, { themeId, theme: themeId, themeSource: "LOCAL" });
 
     // A theme taken from "Explore themes" now stays on the owner's own list.
-    await rememberTheme(user.id, themeId);
+    await rememberTheme(tenant.user_id, themeId);
     revalidatePath("/dashboard");
     revalidatePath("/");
     revalidatePath("/", "layout");
@@ -130,14 +141,18 @@ export async function saveTenantCustomizationAction(
 ) {
   try {
     const user = await requireUser();
-    const tenant = await getTenantBySlugForUser(slug, user.id);
-    if (!tenant) {
-      return { success: false, error: "Tenant not found or not owned by this user." };
+    const access = await getStoreAccess(slug, user.id);
+    // Two panels save through here, so each field is checked against the panel it belongs to.
+    const changed = Object.entries(data).filter(([, value]) => value !== undefined);
+    const allowed = (field: string) => access?.can(DETAIL_FIELDS.includes(field) ? "restaurant-details" : "restaurant-theme");
+    if (!access || !(access.can("restaurant-details") || access.can("restaurant-theme")) || !changed.every(([field]) => allowed(field))) {
+      return { success: false, error: NO_ACCESS };
     }
+    const { tenant } = access;
 
     const selectedTheme = data.themeId || data.theme || tenant.theme_id || "modern";
     if (selectedTheme) {
-      if (!(await canUseTheme(selectedTheme, user.id, tenant.theme_id))) {
+      if (!(await canUseThemeOnStore(selectedTheme, user.id, tenant))) {
         return { success: false, error: "That theme is not available to you." };
       }
     }
@@ -149,7 +164,7 @@ export async function saveTenantCustomizationAction(
       themeSource: normalizeThemeSource(data.themeSource || "LOCAL"),
     });
     // A theme taken from "Explore themes" now stays on the owner's own list.
-    await rememberTheme(user.id, selectedTheme);
+    await rememberTheme(tenant.user_id, selectedTheme);
     revalidatePath("/dashboard");
     revalidatePath("/");
     revalidatePath("/", "layout");
@@ -163,10 +178,10 @@ export async function saveTenantCustomizationAction(
   }
 }
 
-/** The owner's menu. Until one is saved, the sample dishes the storefront is showing. */
+/** The store's menu. Until one is saved, the sample dishes the storefront is showing. */
 export async function getStoreMenuAction(slug: string) {
   const user = await requireUser();
-  const tenant = await getTenantBySlugForUser(slug, user.id);
+  const tenant = await getStoreForPanel(slug, user.id, "restaurant-menu");
   if (!tenant) return null;
 
   const [menu, profile] = await Promise.all([getStoreMenu(tenant.id), getStoreProfile(tenant.id)]);
@@ -196,9 +211,9 @@ export async function getStoreMenuAction(slug: string) {
 export async function saveStoreMenuAction(slug: string, menu: StoreMenu) {
   try {
     const user = await requireUser();
-    const tenant = await getTenantBySlugForUser(slug, user.id);
+    const tenant = await getStoreForPanel(slug, user.id, "restaurant-menu");
     if (!tenant) {
-      return { success: false as const, error: "Tenant not found or not owned by this user." };
+      return { success: false as const, error: NO_ACCESS };
     }
 
     await saveStoreMenu(tenant.id, menu);
@@ -225,10 +240,10 @@ export async function saveStoreMenuAction(slug: string, menu: StoreMenu) {
 export async function previewStorefrontAction(slug: string, draft: ThemeDraft) {
   try {
     const user = await requireUser();
-    const tenant = await getTenantBySlugForUser(slug, user.id);
-    if (!tenant) return { success: false as const, error: "Tenant not found or not owned by this user." };
+    const tenant = await getStoreForPanel(slug, user.id, "restaurant-theme");
+    if (!tenant) return { success: false as const, error: NO_ACCESS };
 
-    if (!(await canUseTheme(draft.themeId, user.id, tenant.theme_id, true))) {
+    if (!(await canUseThemeOnStore(draft.themeId, user.id, tenant, true))) {
       return { success: false as const, error: "That theme is not available to you." };
     }
 
@@ -243,7 +258,7 @@ export async function previewStorefrontAction(slug: string, draft: ThemeDraft) {
 export async function getTenantCustomizationAction(slug: string) {
   try {
     const user = await requireUser();
-    const tenant = await getTenantBySlugForUser(slug, user.id);
+    const tenant = await getStoreForPanel(slug, user.id, "restaurant-details", "restaurant-theme");
     if (!tenant) {
       return { success: false, data: null };
     }
@@ -256,6 +271,7 @@ export async function getTenantCustomizationAction(slug: string) {
   }
 }
 
+/** Owner only, whatever a role opens. */
 export async function deleteTenantAction(
   slug: string,
   passwordAttempt: string

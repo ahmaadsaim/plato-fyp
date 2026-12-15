@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, ChevronDown, Mail, ShieldCheck, TriangleAlert } from "lucide-react";
 import { connectSmtpAction, disconnectMailAction, getMailStatusAction, sendTestMailAction, type MailStatus } from "@/app/actions/integrations";
+import { AssistantSettingsCard } from "./AssistantSettingsCard";
 
 const PRESETS: { name: string; host: string; port: number; hint: string }[] = [
   { name: "Outlook / Microsoft 365", host: "smtp.office365.com", port: 587, hint: "Use your Microsoft email and password (or an app password)." },
@@ -151,6 +152,8 @@ export function IntegrationsView({ slug, storeName, initialMessage }: { slug: st
           </div>
         )}
       </section>
+
+      <AssistantSettingsCard slug={slug} storeName={storeName} />
     </div>
   );
 }

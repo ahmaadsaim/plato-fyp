@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp, ClipboardList, FileText, ImagePlus, Palette, PackagePlus, Plus, TrendingUp, Type, X, type LucideIcon } from "lucide-react";
 import { useFileDrop } from "./useFileDrop";
+import type { Panel } from "@/lib/access/panels";
 
 export type AttachmentKind = "reference" | "menu";
 
@@ -19,28 +20,30 @@ interface MenuItem {
   label: string;
   hint: string;
   icon: LucideIcon;
+  /** The panel this is part of. Without access to it, the entry is not shown. */
+  panel?: Panel;
 }
 
 const GROUPS: { title: string; items: MenuItem[] }[] = [
   {
     title: "Add",
     items: [
-      { action: "add-item", label: "Add a menu item", hint: "Name, price and photo", icon: PackagePlus },
-      { action: "menu-card", label: "Import a menu card", hint: "Photo or PDF of your printed menu", icon: FileText },
+      { action: "add-item", label: "Add a menu item", hint: "Name, price and photo", icon: PackagePlus, panel: "restaurant-menu" },
+      { action: "menu-card", label: "Import a menu card", hint: "Photo or PDF of your printed menu", icon: FileText, panel: "restaurant-menu" },
     ],
   },
   {
     title: "Design",
     items: [
-      { action: "theme-picture", label: "Theme from a picture", hint: "Attach a site or brand you like", icon: ImagePlus },
-      { action: "theme-words", label: "Theme from words", hint: "“Make a theme like a burger chain”", icon: Palette },
+      { action: "theme-picture", label: "Theme from a picture", hint: "Attach a site or brand you like", icon: ImagePlus, panel: "restaurant-theme" },
+      { action: "theme-words", label: "Theme from words", hint: "“Make a theme like a burger chain”", icon: Palette, panel: "restaurant-theme" },
     ],
   },
   {
     title: "Ask",
     items: [
-      { action: "open-orders", label: "Orders not completed", hint: "What still needs your attention", icon: ClipboardList },
-      { action: "sales", label: "How are my sales?", hint: "Today and the last 7 days", icon: TrendingUp },
+      { action: "open-orders", label: "Orders not completed", hint: "What still needs your attention", icon: ClipboardList, panel: "orders" },
+      { action: "sales", label: "How are my sales?", hint: "Today and the last 7 days", icon: TrendingUp, panel: "sales" },
       { action: "write", label: "Write something", hint: "Ask anything about your store", icon: Type },
     ],
   },
@@ -56,6 +59,7 @@ export function Composer({
   busy = false,
   menuOpensUp = false,
   placeholder = "Ask the assistant",
+  canOpen,
   onSubmit,
   onAddProduct,
 }: {
@@ -63,9 +67,11 @@ export function Composer({
   /** The menu opens above the box (when the box sits at the bottom of the screen). */
   menuOpensUp?: boolean;
   placeholder?: string;
+  canOpen: (panel: Panel) => boolean;
   onSubmit: (input: ComposerSubmit) => void;
   onAddProduct: () => void;
 }) {
+  const groups = GROUPS.map((group) => ({ ...group, items: group.items.filter((item) => !item.panel || canOpen(item.panel)) })).filter((group) => group.items.length > 0);
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | undefined>();
   const [kind, setKind] = useState<AttachmentKind>("reference");
@@ -227,7 +233,7 @@ export function Composer({
 
       {open && (
         <div role="menu" aria-label="Add or ask" className={`absolute left-0 z-20 w-72 max-w-full overflow-hidden rounded-2xl border border-zinc-200 bg-white py-1 shadow-xl ${menuOpensUp ? "bottom-full mb-2" : "top-full mt-2"}`}>
-          {GROUPS.map((group) => (
+          {groups.map((group) => (
             <div key={group.title} className="py-1">
               <p className="px-4 pb-1 pt-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-400">{group.title}</p>
               {group.items.map((item) => (

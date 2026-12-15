@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
-import { getTenantBySlugForUser } from "@/lib/tenant/repository";
+import { getStoreForPanel } from "@/lib/access/store";
 import { googleClient, GMAIL_SCOPE, saveMailConnection } from "@/lib/integrations/mail";
 
 const CALLBACK_PATH = "/api/integrations/mail/google/callback";
@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
 
     const saved = JSON.parse(raw) as { state: string; verifier: string; slug: string };
     const same = saved.state.length === state.length && timingSafeEqual(Buffer.from(saved.state), Buffer.from(state));
-    const tenant = await getTenantBySlugForUser(saved.slug, user.id);
+    const tenant = await getStoreForPanel(saved.slug, user.id, "integrations");
     if (!same || !tenant) return done("error");
 
     const client = googleClient(new URL(CALLBACK_PATH, appUrl).toString());

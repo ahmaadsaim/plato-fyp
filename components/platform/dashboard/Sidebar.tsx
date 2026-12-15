@@ -16,6 +16,7 @@ import {
   Plug,
   Settings,
   Store,
+  Users,
 } from "lucide-react";
 import type { DashboardTab } from "./DashboardView";
 
@@ -31,18 +32,23 @@ const STORE_LINKS: { tab: DashboardTab; label: string; icon: LucideIcon }[] = [
   { tab: "restaurant-theme", label: "Theme & Design", icon: Palette },
   { tab: "restaurant-details", label: "Store Details", icon: Store },
   { tab: "integrations", label: "Integrations", icon: Plug },
+  { tab: "staff", label: "Staff & Roles", icon: Users },
 ];
 
 export function Sidebar({
   activeTab,
   hasStore,
+  canOpen,
   isCollapsed,
   isMobileOpen,
   onNavigate,
   onToggle,
 }: {
-  activeTab: DashboardTab;
+  /** Null when the person's role opens nothing. */
+  activeTab: DashboardTab | null;
   hasStore: boolean;
+  /** Panels the person's role does not open are left out. */
+  canOpen: (tab: DashboardTab) => boolean;
   /** Hidden on wide screens. */
   isCollapsed: boolean;
   /** Shown over the page on narrow screens. */
@@ -96,10 +102,12 @@ export function Sidebar({
         } ${isCollapsed ? "md:-translate-x-full md:invisible" : "md:translate-x-0"}`}
       >
         <nav aria-label="Dashboard" className="h-full p-3 pt-5 flex flex-col">
-          <div className="min-h-0 space-y-1 overflow-y-auto">{STORE_LINKS.map((item) => link(item.tab, item.label, item.icon))}</div>
-          <div className="mt-auto pt-3 border-t border-zinc-200">
-            {link("general-settings", "General Settings", Settings)}
-          </div>
+          <div className="min-h-0 space-y-1 overflow-y-auto">{STORE_LINKS.filter((item) => canOpen(item.tab)).map((item) => link(item.tab, item.label, item.icon))}</div>
+          {canOpen("general-settings") && (
+            <div className="mt-auto pt-3 border-t border-zinc-200">
+              {link("general-settings", "General Settings", Settings)}
+            </div>
+          )}
         </nav>
       </aside>
 
