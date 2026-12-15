@@ -132,7 +132,7 @@
       "name": "The Oklahoma Onion Smasher",
       "description": "Two 100% Angus patties smashed with shaved sweet onions, double American cheese, dill pickles, and craft sauce.",
       "price": 12.99,
-      "image": "/classic-beef-burger.png",
+      "image": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80",
       "category": 1,
       "badge": "Bestseller",
       "isAvailable": true
@@ -142,7 +142,7 @@
       "name": "Bacon Jam Truffle Burger",
       "description": "Crispy bacon onion marmalade, fontina cheese, black truffle aioli, baby arugula on toasted brioche.",
       "price": 14.50,
-      "image": "/double-patty-burger.png",
+      "image": "https://images.unsplash.com/photo-1586190848861-99aa4a171e90?auto=format&fit=crop&w=800&q=80",
       "category": 1,
       "badge": "Chef Special",
       "isAvailable": true
@@ -189,7 +189,7 @@
       "name": "Salted Caramel Shake",
       "description": "Hand-spun Madagascar vanilla ice cream, sea salt flakes, buttery caramel drizzle, and whipped cream.",
       "price": 6.50,
-      "image": "/ice-cream-sundae.png",
+      "image": "https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=800&q=80",
       "category": 4,
       "isAvailable": true
     },
@@ -198,7 +198,7 @@
       "name": "Craft Sparkling Cola",
       "description": "Cane sugar artisanal craft cola served chilled with fresh lime wedge.",
       "price": 3.00,
-      "image": "/refreshing-cola.png",
+      "image": "https://images.unsplash.com/photo-1437418747212-8d9709afab22?auto=format&fit=crop&w=800&q=80",
       "category": 4,
       "isAvailable": true
     }

@@ -19,11 +19,16 @@ export const salesSummary: AiTool = {
   }),
   async run({ tenantId }) {
     const sales = await getSales(tenantId);
+    const weekRevenue = sales.days.reduce((sum, d) => sum + d.revenue, 0);
+    const weekOrders = sales.days.reduce((sum, d) => sum + d.orders, 0);
     return {
       currency: sales.symbol,
       today: sales.today,
-      last7Days: { revenue: sales.revenue, orders: sales.orderCount, averageOrder: sales.average },
+      last7Days: { revenue: weekRevenue, orders: weekOrders, averageOrder: weekOrders ? weekRevenue / weekOrders : 0 },
       perDay: sales.days.map((day) => ({ day: day.label, revenue: day.revenue, orders: day.orders })),
+      allTime: { revenue: sales.revenue, orders: sales.orderCount },
+      byChannel: sales.channels,
+      bestSellers: sales.topItems,
       waitingForOwner: sales.waiting,
       note: "Cancelled orders are not counted as sales.",
     };

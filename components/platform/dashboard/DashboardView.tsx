@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState, useSyncExternalStore, useTransition } from "react";
+import { usePageSettled } from "@/lib/usePageSettled";
 import { Store } from "lucide-react";
 import type { User } from "@/lib/auth";
 import type { Tenant } from "@/lib/tenant";
@@ -20,15 +21,21 @@ import { DeleteRestaurantModal } from "./DeleteRestaurantModal";
 import { ThemePicker } from "./ThemePicker";
 import { ThemeStudio } from "./ThemeStudio";
 import { SalesView } from "./SalesView";
+import { OrdersView } from "./OrdersView";
+import { StationTabView } from "./StationTabView";
 import { IntegrationsView } from "./IntegrationsView";
 import { LogoFileButton } from "./LogoFileButton";
 import { PlatoWordmark } from "@/components/ui/PlatoWordmark";
+import { DarkBackdrop, trackCursorGlow } from "@/components/ui/DarkBackdrop";
 import type { ThemeSummary } from "@/lib/theme/types";
 import { rememberStore } from "@/lib/selected-store";
 
 export type DashboardTab =
   | "home"
+  | "orders"
   | "sales"
+  | "kds"
+  | "pos"
   | "assistant"
   | "general-settings"
   | "restaurant-menu"
@@ -85,6 +92,8 @@ export function DashboardView({
 
   // Active navigation view state
   const [activeTab, setActiveTab] = useState<DashboardTab>(mailResult ? "integrations" : "home");
+  // On a fresh load, page entrances wait until the page has finished loading (see globals.css).
+  const settled = usePageSettled();
 
   // The theme editor fills the window; this is where its Back button returns to
   const [returnTab, setReturnTab] = useState<DashboardTab>("home");
@@ -222,23 +231,11 @@ export function DashboardView({
     <div data-dashboard className="min-h-screen bg-[#F6F6F7] text-zinc-900 flex flex-col font-sans selection:bg-lime-500 selection:text-black">
       {/* Top bar: logo, dish search, store and account menu */}
       <header
-        onPointerMove={(e) => {
-          const box = e.currentTarget.getBoundingClientRect();
-          e.currentTarget.style.setProperty("--glow-x", `${e.clientX - box.left}px`);
-          e.currentTarget.style.setProperty("--glow-y", `${e.clientY - box.top}px`);
-        }}
-        className="group/header sticky top-0 z-40 w-full h-16 px-5 sm:px-10 lg:px-16 grid grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[1fr_minmax(0,34rem)_1fr] items-center gap-3 sm:gap-4"
+        onPointerMove={trackCursorGlow}
+        className="group/glow sticky top-0 z-40 w-full h-16 px-5 sm:px-10 lg:px-16 grid grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[1fr_minmax(0,34rem)_1fr] items-center gap-3 sm:gap-4"
       >
-        {/* Dark background that hangs 1rem below the bar, masked into two inward-curving corners */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 -bottom-4 -z-20 bg-[radial-gradient(60%_220%_at_8%_0%,rgba(132,204,22,0.20),transparent_70%),radial-gradient(50%_200%_at_95%_100%,rgba(132,204,22,0.12),transparent_70%),linear-gradient(110deg,#09090b_0%,#1c1c21_50%,#0f140a_100%)] [mask:linear-gradient(#000,#000)_top/100%_4rem_no-repeat,radial-gradient(circle_at_100%_100%,transparent_calc(1rem-0.5px),#000_1rem)_left_bottom/1rem_1rem_no-repeat,radial-gradient(circle_at_0_100%,transparent_calc(1rem-0.5px),#000_1rem)_right_bottom/1rem_1rem_no-repeat]"
-        />
-        {/* A faint light that follows the cursor */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 opacity-0 transition-opacity duration-300 group-hover/header:opacity-100 bg-[radial-gradient(160px_circle_at_var(--glow-x,50%)_var(--glow-y,50%),rgba(255,255,255,0.07),transparent_100%)]"
-        />
+        {/* Dark bar with curved corners below, and a faint light that follows the cursor */}
+        <DarkBackdrop bar />
         <button
           type="button"
           data-texture-disabled
@@ -264,7 +261,12 @@ export function DashboardView({
               setEditRequest(null);
               setSelectedTenant(t);
             }}
-            onOpenCreate={() => setShowCreateModal(true)}
+            onOpenCreate={() => {
+              // New stores go through the setup wizard, so they pick a plan too.
+              setMobileSidebarOpen(false);
+              setActiveTab("home");
+              setOnboarding(true);
+            }}
             platformDomain={platformDomain}
             platformProtocol={platformProtocol}
           />
@@ -289,9 +291,19 @@ export function DashboardView({
           className={
             isThemeEditor
               ? "flex flex-1 min-w-0 bg-[#F6F6F7]"
-              : "flex-1 bg-[#F6F6F7] p-4 sm:p-8 max-w-5xl mx-auto space-y-8 overflow-y-auto"
+              : "flex-1 bg-[#F6F6F7] p-4 sm:p-8 max-w-5xl mx-auto overflow-y-auto"
           }
         >
+          {/*
+            A new key on each page, so each one eases in when it opens. Only the tab: the pages
+            already reset themselves for another store, and keying on the store would restart the
+            setup wizard the moment it creates one.
+          */}
+          <div
+            key={activeTab}
+            className={isThemeEditor ? "flex flex-1 min-w-0" : "dash-enter space-y-8"}
+            data-waiting={settled ? undefined : ""}
+          >
           {activeTab === "home" &&
             (selectedTenant && activeUrl && !isOnboarding ? (
               <HomeView
@@ -314,14 +326,34 @@ export function DashboardView({
                 platformDomain={platformDomain}
                 platformProtocol={platformProtocol}
                 existingTenantsCount={tenants.length}
+                onClose={tenants.length > 0 ? () => setOnboarding(false) : undefined}
+                onFinish={(tenant) => {
+                  setSelectedTenant(tenant);
+                  setActiveTab("home");
+                  setOnboarding(false);
+                }}
               />
+            ))}
+
+          {activeTab === "orders" &&
+            (selectedTenant ? (
+              <OrdersView key={selectedTenant.slug} slug={selectedTenant.slug} storeName={selectedTenant.name} />
+            ) : (
+              <p className="text-sm text-zinc-500">Create a store to see its orders here.</p>
             ))}
 
           {activeTab === "sales" &&
             (selectedTenant ? (
-              <SalesView key={selectedTenant.slug} slug={selectedTenant.slug} storeName={selectedTenant.name} />
+              <SalesView key={selectedTenant.slug} slug={selectedTenant.slug} storeName={selectedTenant.name} onOpenOrders={() => navigate("orders")} />
             ) : (
               <p className="text-sm text-zinc-500">Create a store to see its sales here.</p>
+            ))}
+
+          {(activeTab === "kds" || activeTab === "pos") &&
+            (selectedTenant ? (
+              <StationTabView key={`${activeTab}-${selectedTenant.slug}`} kind={activeTab} slug={selectedTenant.slug} onOpenProducts={() => navigate("restaurant-menu")} />
+            ) : (
+              <p className="text-sm text-zinc-500">Create a store first.</p>
             ))}
 
           {activeTab === "integrations" &&
@@ -445,6 +477,7 @@ export function DashboardView({
               )}
             </>
           )}
+          </div>
         </main>
 
         {assistantOpen && !isThemeEditor && (
@@ -456,7 +489,7 @@ export function DashboardView({
             onClose={() => setAssistantOpen(false)}
             onAddProduct={() => openEditor("new")}
             onChooseTheme={() => navigate("restaurant-theme")}
-            onOpenSales={() => navigate("sales")}
+            onOpenSales={(panel) => navigate(panel)}
             onOpenProducts={() => navigate("restaurant-menu")}
             onReviewTheme={(made) => setStudio({ made })}
             onThemeSaved={(theme) => setMadeThemes((current) => [...current.filter((t) => t.id !== theme.id), theme])}

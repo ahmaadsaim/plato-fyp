@@ -109,7 +109,7 @@
       "name": "Crispy Beef Birria Quesatacos (3 pcs)",
       "description": "Braised beef chuck in spiced chili broth, griddled inside melted cheese corn tortillas with onions, cilantro, and consomé for dipping.",
       "price": 14.25,
-      "image": "/spicy-chicken-burger.png",
+      "image": "https://images.unsplash.com/photo-1565299585323-38d6b0865b47?auto=format&fit=crop&w=800&q=80",
       "category": 1,
       "badge": "Signature",
       "isAvailable": true
@@ -119,7 +119,7 @@
       "name": "Al Pastor Street Tacos (3 pcs)",
       "description": "Marinated pork roasted on vertical spit with achiote and pineapple, grilled onions, fresh salsa verde.",
       "price": 12.50,
-      "image": "/classic-beef-burger.png",
+      "image": "https://images.unsplash.com/photo-1599974579688-8dbdd335c77f?auto=format&fit=crop&w=800&q=80",
       "category": 1,
       "badge": "Street Favorite",
       "isAvailable": true
@@ -129,7 +129,7 @@
       "name": "Cali Monster Burrito",
       "description": "Carne asada, crispy fries, jack cheese, guacamole, pico de gallo, and chipotle crema rolled in a giant flour tortilla.",
       "price": 13.95,
-      "image": "/double-cheeseburger.png",
+      "image": "https://images.unsplash.com/photo-1626700051175-6818013e1d4f?auto=format&fit=crop&w=800&q=80",
       "category": 2,
       "isAvailable": true
     },
@@ -138,7 +138,7 @@
       "name": "Warm Tortilla Chips & Duo Salsa",
       "description": "House-fried corn tortilla chips served with roasted tomato salsa and tangy tomatillo salsa verde.",
       "price": 4.50,
-      "image": "/crispy-fries.jpg",
+      "image": "https://images.unsplash.com/photo-1582169296194-e4d644c48063?auto=format&fit=crop&w=800&q=80",
       "category": 3,
       "isAvailable": true
     },
@@ -147,7 +147,7 @@
       "name": "Fresh Horchata (24oz)",
       "description": "Traditional sweet rice milk flavored with Mexican cinnamon and pure vanilla bean, served over crushed ice.",
       "price": 3.75,
-      "image": "/refreshing-cola.png",
+      "image": "https://images.unsplash.com/photo-1550583724-b2692b85b150?auto=format&fit=crop&w=800&q=80",
       "category": 3,
       "isAvailable": true
     }

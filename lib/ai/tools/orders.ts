@@ -1,4 +1,4 @@
-import { getSales, ORDER_STATUSES, type OrderStatus } from "@/lib/orders/repository";
+import { getOrders, ORDER_STATUSES, type OrderStatus } from "@/lib/orders/repository";
 import { shorten, type AiTool } from "./types";
 
 const OPEN: OrderStatus[] = ["pending", "confirmed", "preparing", "ready", "out_for_delivery"];
@@ -31,7 +31,7 @@ export const listOrders: AiTool = {
     })),
   }),
   async run({ tenantId }, args) {
-    const sales = await getSales(tenantId);
+    const sales = await getOrders(tenantId);
     const status = typeof args.status === "string" ? args.status : "open";
     const who = typeof args.customer === "string" ? args.customer.toLowerCase().trim() : "";
     const limit = Math.min(15, Math.max(1, Math.floor(Number(args.limit)) || 10));

@@ -432,10 +432,8 @@ export function RestaurantThemeCustomizationView({
                         className="group text-left cursor-pointer"
                       >
                         <span
-                          className={`relative block overflow-hidden rounded-xl border transition-all ${
-                            selected
-                              ? "border-lime-500 ring-2 ring-lime-500/30"
-                              : "border-zinc-200 group-hover:-translate-y-0.5 group-hover:shadow-md"
+                          className={`relative block overflow-hidden rounded-xl border transition-[transform,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-0.5 group-hover:shadow-md ${
+                            selected ? "border-lime-500 ring-2 ring-lime-500/30" : "border-zinc-200"
                           }`}
                         >
                           <ThemeThumbnail theme={theme} />
@@ -446,9 +444,9 @@ export function RestaurantThemeCustomizationView({
                             </span>
                           )}
                         </span>
-                        <span className="mt-1.5 flex items-center justify-between gap-1">
+                        <span className="mt-1.5 flex h-4 items-center justify-between gap-1">
                           <span className="truncate text-[11px] font-semibold text-zinc-800">{theme.name}</span>
-                          {selected && <Check className="h-3 w-3 shrink-0 text-lime-600" />}
+                          <Check className={`h-3 w-3 shrink-0 text-lime-600 transition-[opacity,transform] duration-300 ${selected ? "scale-100 opacity-100" : "scale-50 opacity-0"}`} />
                         </span>
                         <span className="block truncate text-[10px] text-zinc-400">
                           by {theme.mine ? "you" : theme.creatorName ?? "Plato"}

@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import { ForkSpoonLoader } from "@/components/platform/ForkSpoonLoader";
 
 type ProcessingScreenProps = {
   title: string;
@@ -20,30 +21,35 @@ export function ProcessingScreen({
     () => null,
   );
 
+  const overlay = variant === "overlay";
+
   const content = (
-    <div className="flex w-40 flex-col items-center gap-3 text-center">
-      <div className="h-1 w-28 overflow-hidden rounded-full bg-neutral-400/30">
-        <span className="processing-progress-bar block h-full w-2/5 rounded-full bg-lime-500" />
-      </div>
-      <p className="text-sm font-medium text-neutral-700">{title}</p>
+    <div className="flex w-48 flex-col items-center gap-3 text-center">
+      <ForkSpoonLoader
+        size={56}
+        label=""
+        color={overlay ? "#ffffff" : "#18181b"}
+        accentColor={overlay ? "#a3e635" : "#84cc16"}
+      />
+      <p className={`text-sm font-semibold ${overlay ? "text-white" : "text-zinc-800"}`}>{title}</p>
       <span className="sr-only">{description}</span>
     </div>
   );
 
-  if (variant === "overlay") {
-    const overlay = (
+  if (overlay) {
+    const node = (
       <div
         role="status"
         aria-live="polite"
         aria-busy="true"
         aria-label={title}
-        className="fixed inset-0 z-[30] flex items-center justify-center bg-white/35 px-5 py-8 backdrop-blur-md"
+        className="fixed inset-0 z-[30] flex items-center justify-center bg-zinc-950/60 px-5 py-8 backdrop-blur-md"
       >
         {content}
       </div>
     );
 
-    return portalContainer ? createPortal(overlay, portalContainer) : null;
+    return portalContainer ? createPortal(node, portalContainer) : null;
   }
 
   return (

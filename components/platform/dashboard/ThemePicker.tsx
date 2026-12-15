@@ -35,16 +35,16 @@ export function ThemePicker({ themes, value, onChange }: ThemePickerProps) {
             aria-checked={selected}
             title={theme.description}
             onClick={() => onChange(theme.id)}
-            className={`p-1.5 rounded-xl border text-left bg-white transition-all cursor-pointer ${
+            className={`group p-1.5 rounded-xl border text-left bg-white transition-[border-color,box-shadow] duration-300 cursor-pointer ${
               selected ? "border-lime-500 ring-2 ring-lime-500/20" : "border-zinc-200 hover:border-zinc-300"
             }`}
           >
-            <span className="block overflow-hidden rounded-lg border border-black/10">
+            <span className="block overflow-hidden rounded-lg border border-black/10 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-0.5">
               <ThemeThumbnail theme={theme} />
             </span>
-            <span className="flex items-center justify-between gap-1 mt-1.5 px-1">
+            <span className="flex h-4 items-center justify-between gap-1 mt-1.5 px-1">
               <span className="text-xs font-bold text-zinc-900 truncate">{theme.name}</span>
-              {selected && <Check className="w-3.5 h-3.5 text-lime-600 shrink-0" />}
+              <Check className={`w-3.5 h-3.5 text-lime-600 shrink-0 transition-[opacity,transform] duration-300 ${selected ? "scale-100 opacity-100" : "scale-50 opacity-0"}`} />
             </span>
           </button>
         );

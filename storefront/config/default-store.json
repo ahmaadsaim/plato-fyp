@@ -145,7 +145,7 @@
       "name": "Saint Stack",
       "description": "Smashed beef with cheese, mozzarella sticks, bologna slice & caramelised onions",
       "price": 920,
-      "image": "/double-patty-burger.png",
+      "image": "https://images.unsplash.com/photo-1437418747212-8d9709afab22?auto=format&fit=crop&w=800&q=80",
       "category": 2,
       "isAvailable": true
     },
@@ -163,7 +163,7 @@
       "name": "Holy Moly!",
       "description": "Smashed beef with cheese, jalapenos & lettuce",
       "price": 840,
-      "image": "/spicy-chicken-burger.png",
+      "image": "https://images.unsplash.com/photo-1571091718767-18b5b1457add?auto=format&fit=crop&w=800&q=80",
       "category": 2,
       "isAvailable": true
     },
@@ -172,7 +172,7 @@
       "name": "The Ascension",
       "description": "Smashed beef with cheese, sundried tomatoes, rocket leaves & pickled red onions",
       "price": 890,
-      "image": "/veggie-burger.png",
+      "image": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80",
       "category": 2,
       "isAvailable": true
     },
@@ -199,7 +199,7 @@
       "name": "Chicky TAA!",
       "description": "Spicy crispy chicken thigh with cheese, lettuce & dill pickles",
       "price": 750,
-      "image": "/crispy-chicken-burger.png",
+      "image": "/spicy-chicken-burger.png",
       "category": 4,
       "isAvailable": true
     },
@@ -217,7 +217,7 @@
       "name": "Chicky Peeps",
       "description": "Crispy fried chicken patty with fries, cheese, lettuce & complimentary fries",
       "price": 550,
-      "image": "/crispy-chicken-burger.png",
+      "image": "https://images.unsplash.com/photo-1562967914-608f82629710?auto=format&fit=crop&w=800&q=80",
       "category": 4,
       "isAvailable": true
     },
@@ -226,7 +226,7 @@
       "name": "Double Beef Bomb!",
       "description": "Double smashed beef with special cheese sauce, onion relish, pickles & secret sauce",
       "price": 1070,
-      "image": "/loaded-fries.png",
+      "image": "https://images.unsplash.com/photo-1553979459-d2229ba7433b?auto=format&fit=crop&w=800&q=80",
       "category": 5,
       "isAvailable": true
     },
@@ -235,7 +235,7 @@
       "name": "Double Chicken Blast",
       "description": "Double chicken fillet with special cheese sauce, onion relish, pickles & secret sauce",
       "price": 1040,
-      "image": "/loaded-fries.png",
+      "image": "https://images.unsplash.com/photo-1606755962773-d324e0a13086?auto=format&fit=crop&w=800&q=80",
       "category": 5,
       "isAvailable": true
     },

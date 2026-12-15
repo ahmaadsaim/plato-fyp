@@ -8,7 +8,7 @@ import type {
   ThemeConfig,
 } from "@/lib/theme/types";
 import { applyThemeDraft, getTenantCustomization, type ThemeDraft } from "@/lib/store-config";
-import { getStoreMenu, getStoreProfile } from "@/lib/store/repository";
+import { getStoreMenu, getStoreProfile, type PublishedMenu } from "@/lib/store/repository";
 import { demoRestaurant, demoProducts, demoCategories } from "@/storefront/demo/demoData";
 import type { StoreConfig, Product, Category } from "@/storefront/types/store";
 import defaultStoreJson from "@/storefront/config/default-store.json";
@@ -123,34 +123,7 @@ export async function getStorefrontData(
     social: demoRestaurant.social,
   };
 
-  const products: ProductData[] = menu
-    ? menu.items.map((item) => ({
-        id: item.id,
-        name: item.name,
-        description: item.description,
-        price: item.finalPrice,
-        originalPrice: item.finalPrice < item.price ? item.price : undefined,
-        categoryId: item.categoryId,
-        categoryName: item.category,
-        image: item.image,
-        available: item.isAvailable,
-        featured: item.featured,
-        badge: item.badge,
-        dietary: item.dietary,
-        rating: item.rating,
-      }))
-    : demoProducts;
-
-  const categories: CategoryData[] = menu
-    ? menu.categories.map((category) => {
-        const items = products.filter((p) => p.categoryId === category.id);
-        return {
-          ...category,
-          image: category.image || items.find((p) => p.image)?.image,
-          itemCount: items.length,
-        };
-      })
-    : demoCategories;
+  const { products, categories } = toCatalog(menu);
 
   const storeConfig: StoreConfig = {
     ...(defaultStoreJson as unknown as StoreConfig),
@@ -211,6 +184,53 @@ export async function getStorefrontData(
     categories,
     storeConfig,
   };
+}
+
+export interface StoreCatalog {
+  products: ProductData[];
+  categories: CategoryData[];
+  /** True while the store shows the sample dishes, which cannot be ordered. */
+  isSample: boolean;
+}
+
+/** The dishes and categories the store sells. The storefront and the till (POS) both read this. */
+export async function getStoreCatalog(tenantId: string): Promise<StoreCatalog> {
+  return toCatalog(await getStoreMenu(tenantId));
+}
+
+function toCatalog(menu: PublishedMenu | null): StoreCatalog {
+  if (!menu) return { products: demoProducts, categories: demoCategories, isSample: true };
+
+  const products: ProductData[] = menu.items.map((item) => ({
+    id: item.id,
+    name: item.name,
+    description: item.description,
+    price: item.finalPrice,
+    originalPrice: item.finalPrice < item.price ? item.price : undefined,
+    categoryId: item.categoryId,
+    categoryName: item.category,
+    image: item.image,
+    available: item.isAvailable,
+    featured: item.featured,
+    badge: item.badge,
+    dietary: item.dietary,
+    rating: item.rating,
+  }));
+
+  const categories: CategoryData[] = menu.categories.map((category) => {
+    const items = products.filter((p) => p.categoryId === category.id);
+    // A category has no picture of its own, so it borrows its dishes' photos. All of them are kept
+    // in order: if one link is dead the theme moves on to the next instead of showing a blank.
+    const photos = [...new Set([category.image, ...items.map((p) => p.image)].filter((src): src is string => !!src))];
+    return {
+      ...category,
+      image: photos[0],
+      fallbackImages: photos.slice(1),
+      itemCount: items.length,
+    };
+  });
+
+  return { products, categories, isSample: false };
 }
 
 function formatNameFromSlug(slug: string): string {

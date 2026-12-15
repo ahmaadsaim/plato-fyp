@@ -3,7 +3,10 @@
 import React, { useState } from "react";
 import {
   ChartNoAxesColumn,
+  ChefHat,
   ChevronLeft,
+  Monitor,
+  ReceiptText,
   ChevronRight,
   House,
   Images,
@@ -20,7 +23,10 @@ import type { DashboardTab } from "./DashboardView";
 const STORE_LINKS: { tab: DashboardTab; label: string; icon: LucideIcon }[] = [
   { tab: "home", label: "Home", icon: House },
   { tab: "restaurant-menu", label: "Products", icon: Package },
+  { tab: "orders", label: "Orders", icon: ReceiptText },
   { tab: "sales", label: "Sales", icon: ChartNoAxesColumn },
+  { tab: "kds", label: "Kitchen Display", icon: ChefHat },
+  { tab: "pos", label: "Point of Sale", icon: Monitor },
   { tab: "restaurant-media", label: "Image Library", icon: Images },
   { tab: "restaurant-theme", label: "Theme & Design", icon: Palette },
   { tab: "restaurant-details", label: "Store Details", icon: Store },
@@ -57,18 +63,18 @@ export function Sidebar({
         disabled={!hasStore && tab !== "home" && tab !== "general-settings"}
         aria-current={isActive ? "page" : undefined}
         onClick={() => onNavigate(tab)}
-        className={`group w-full flex items-center gap-3 p-1.5 rounded-xl text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+        className={`group w-full flex items-center gap-3 p-1.5 rounded-xl text-[13px] font-semibold transition-[background-color,color,transform] duration-200 ease-out enabled:active:scale-[0.98] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
           isActive ? "bg-zinc-100 text-zinc-900" : "text-zinc-600 enabled:hover:text-zinc-900 enabled:hover:bg-zinc-50"
         }`}
       >
         <span
-          className={`flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${
-            isActive ? "bg-zinc-900 text-lime-400 shadow-sm" : "text-zinc-400 group-enabled:group-hover:text-zinc-900"
+          className={`flex h-7 w-7 items-center justify-center rounded-lg transition-[background-color,color,box-shadow,transform] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+            isActive ? "bg-zinc-900 text-lime-400 shadow-sm scale-100" : "text-zinc-400 group-enabled:group-hover:text-zinc-900 group-enabled:group-hover:scale-110"
           }`}
         >
           <Icon className="h-4 w-4" strokeWidth={1.75} />
         </span>
-        {label}
+        <span className="transition-transform duration-200 ease-out group-enabled:group-hover:translate-x-0.5">{label}</span>
       </button>
     );
   };

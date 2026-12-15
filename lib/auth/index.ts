@@ -104,6 +104,7 @@ export async function getSessionUser(): Promise<User | null> {
        FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > NOW()
+         AND u.email_verified_at IS NOT NULL
        LIMIT 1`,
       [hashSessionToken(token)]
     );

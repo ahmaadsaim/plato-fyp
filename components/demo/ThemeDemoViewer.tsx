@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { DARK_SURFACE } from "@/components/ui/DarkBackdrop";
 import type {
   ThemeConfig,
   PageConfig,
@@ -136,7 +137,7 @@ export function ThemeDemoViewer({
       {/* Floating Demo Control Bar */}
       <aside
         aria-label="Plato Theme Testing Controls"
-        className="sticky top-0 z-50 w-full bg-zinc-950/95 backdrop-blur-md border-b border-zinc-800 text-xs text-zinc-200 px-4 py-2.5 shadow-xl transition-all"
+        className={`sticky top-0 z-50 w-full ${DARK_SURFACE} border-b border-zinc-800 text-xs text-zinc-200 px-4 py-2.5 shadow-xl transition-all`}
       >
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
           {/* Left: Branding & Status */}

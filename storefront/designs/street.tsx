@@ -110,7 +110,7 @@ function Categories({ settings = {}, categories }: Props) {
           {categories.map((category, i) => (
             <button key={category.id} type="button" data-texture-disabled onClick={() => scrollTo("menu-section")} className={`rounded-2xl p-3 text-left cursor-pointer ${press}`} style={outlined(tiles[i % tiles.length])}>
               <span className="relative block aspect-square overflow-hidden rounded-xl" style={{ border: `3px solid ${ink}` }}>
-                <Photo src={category.image} alt={category.name} sizes="200px" />
+                <Photo src={category.image} fallbacks={category.fallbackImages} alt={category.name} sizes="200px" />
               </span>
               <span className="mt-3 block text-sm leading-tight" style={loud}>{category.name}</span>
               <span className="text-xs font-bold">{category.itemCount} items</span>

@@ -108,7 +108,7 @@
       "name": "Margherita D.O.P.",
       "description": "San Marzano tomatoes, fresh buffalo mozzarella, basil, extra virgin olive oil",
       "price": 16.99,
-      "image": "/classic-cheesecake.png",
+      "image": "https://images.unsplash.com/photo-1574071318508-1cdbab80d002?auto=format&fit=crop&w=800&q=80",
       "category": 1,
       "isAvailable": true
     },
@@ -117,7 +117,7 @@
       "name": "Spicy Diavola",
       "description": "Calabrian salami, chili-infused organic honey, smoked provolone, fresh oregano",
       "price": 19.5,
-      "image": "/spicy-chicken-burger.png",
+      "image": "https://images.unsplash.com/photo-1628840042765-356cda07504e?auto=format&fit=crop&w=800&q=80",
       "category": 1,
       "isAvailable": true
     }

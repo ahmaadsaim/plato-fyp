@@ -164,7 +164,12 @@ export async function GET(request: NextRequest) {
         google_sub: string | null;
         password_hash: string | null;
       }>(
-        "UPDATE users SET google_sub = $1 WHERE id = $2 AND google_sub IS NULL RETURNING id, name, email, google_sub, password_hash",
+        // An unverified email sign up's password could belong to anyone, so linking Google drops it.
+        `UPDATE users SET google_sub = $1,
+           password_hash = CASE WHEN email_verified_at IS NULL THEN NULL ELSE password_hash END,
+           email_verified_at = COALESCE(email_verified_at, NOW())
+         WHERE id = $2 AND google_sub IS NULL
+         RETURNING id, name, email, google_sub, password_hash`,
         [profile.sub, existingUser.id]
       );
 

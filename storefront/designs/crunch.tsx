@@ -109,7 +109,7 @@ function Categories({ settings = {}, categories }: Props) {
               className="group w-28 shrink-0 text-center cursor-pointer"
             >
               <span className="relative block h-28 w-28 overflow-hidden rounded-full border-4 transition-transform group-hover:scale-105" style={{ borderColor: c.primary }}>
-                <Photo src={category.image} alt={category.name} sizes="112px" />
+                <Photo src={category.image} fallbacks={category.fallbackImages} alt={category.name} sizes="112px" />
               </span>
               <span className="mt-2 block text-lg leading-tight" style={tall}>{category.name}</span>
             </button>

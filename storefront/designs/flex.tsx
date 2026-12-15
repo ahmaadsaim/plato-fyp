@@ -279,7 +279,7 @@ function Categories({ settings, categories }: Props) {
           <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-4">
             {categories.map((category) => (
               <button key={category.id} type="button" data-texture-disabled onClick={() => scrollTo(categoryAnchor(category))} className="group relative aspect-[4/3] overflow-hidden rounded-2xl text-left cursor-pointer">
-                <Photo src={category.image} alt={category.name} sizes="(max-width: 768px) 50vw, 25vw" className="transition-transform group-hover:scale-105" />
+                <Photo src={category.image} fallbacks={category.fallbackImages} alt={category.name} sizes="(max-width: 768px) 50vw, 25vw" className="transition-transform group-hover:scale-105" />
                 <span className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" aria-hidden="true" />
                 <span className="absolute bottom-3 left-4 text-lg font-bold text-white" style={heading}>{category.name}</span>
               </button>
@@ -290,7 +290,7 @@ function Categories({ settings, categories }: Props) {
             {categories.map((category) => (
               <button key={category.id} type="button" data-texture-disabled onClick={() => scrollTo(categoryAnchor(category))} className="group w-24 shrink-0 text-center cursor-pointer">
                 <span className="relative mx-auto block h-24 w-24 overflow-hidden rounded-full border-2 transition-transform group-hover:scale-105" style={{ borderColor: c.primary }}>
-                  <Photo src={category.image} alt={category.name} sizes="96px" />
+                  <Photo src={category.image} fallbacks={category.fallbackImages} alt={category.name} sizes="96px" />
                 </span>
                 <span className="mt-2 block text-sm font-bold leading-tight">{category.name}</span>
               </button>

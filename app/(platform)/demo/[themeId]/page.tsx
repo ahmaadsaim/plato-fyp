@@ -6,6 +6,7 @@ import {
 } from "@/lib/theme/repository";
 import { loadRestaurantCatalog } from "@/lib/catalog/repository";
 import { ThemeDemoViewer } from "@/components/demo/ThemeDemoViewer";
+import { DARK_SURFACE } from "@/components/ui/DarkBackdrop";
 
 interface ThemeDemoPageProps {
   params: Promise<{ themeId: string }>;
@@ -39,8 +40,8 @@ export default async function ThemeDemoPage({ params }: ThemeDemoPageProps) {
 
   if (!themeConfig || !pageConfig || !catalogData) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-white flex flex-col items-center justify-center p-6 text-center">
-        <div className="max-w-md p-8 rounded-2xl bg-zinc-900 border border-zinc-800 shadow-xl">
+      <div className={`min-h-screen text-white flex flex-col items-center justify-center p-6 text-center ${DARK_SURFACE}`}>
+        <div className="max-w-md p-8 rounded-2xl bg-white/[0.04] border border-white/10 shadow-xl">
           <span className="text-4xl mb-4 block">🔍</span>
           <h1 className="text-2xl font-black mb-2">Theme Not Found</h1>
           <p className="text-sm text-zinc-400 mb-6">

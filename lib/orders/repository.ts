@@ -11,6 +11,7 @@ export class OrderError extends Error {}
 
 export const ORDER_STATUSES = ["pending", "confirmed", "preparing", "ready", "out_for_delivery", "completed", "cancelled"] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
+export type OrderSource = "online" | "pos";
 
 export interface OrderInput {
   customer: { name: string; phone: string; email?: string; address: string; city: string; instructions?: string };
@@ -37,8 +38,86 @@ export async function placeOrder(tenantId: string, input: OrderInput): Promise<{
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new OrderError("Please enter a valid email. We send your receipt and tracking link there.");
   if (!["cod", "card", "whatsapp"].includes(input.paymentMethod)) throw new OrderError("Choose how you will pay.");
 
+  const saved = await saveOrder(tenantId, input.items, (deliveryFee) => ({
+    customerName: name,
+    customerPhone: phone,
+    customerEmail: email,
+    address,
+    city: text(input.customer.city, 80) || null,
+    instructions: text(input.customer.instructions, 300) || null,
+    fulfilment: "delivery",
+    paymentMethod: input.paymentMethod,
+    paymentStatus: "unpaid",
+    status: "pending",
+    source: "online",
+    deliveryFee,
+  }));
+  void emailOrder(saved.id, "received");
+  return { orderNumber: saved.orderNumber, token: saved.token };
+}
+
+export interface PosOrderInput {
+  items: { productId: string; quantity: number; instructions?: string }[];
+  /** Optional at the till: a walk-in customer has no name or phone. */
+  customerName?: string;
+  customerPhone?: string;
+  /** Eaten in the restaurant or taken away. Both are collected at the counter. */
+  orderType: "dine_in" | "takeaway";
+  table?: string;
+  note?: string;
+  paymentMethod: "cash" | "card";
+}
+
+/**
+ * Saves an order rung up on the till. It is paid at the counter and goes straight to the kitchen,
+ * so it starts accepted. Prices come from the same menu the storefront sells.
+ */
+export async function placePosOrder(tenantId: string, input: PosOrderInput): Promise<{ orderNumber: number; total: number }> {
+  if (input.orderType !== "dine_in" && input.orderType !== "takeaway") throw new OrderError("Choose dine-in or takeaway.");
+  if (input.paymentMethod !== "cash" && input.paymentMethod !== "card") throw new OrderError("Choose cash or card.");
+  const table = text(input.table, 20);
+  const note = text(input.note, 300);
+  const label = input.orderType === "dine_in" ? `Dine-in${table ? ` · Table ${table}` : ""}` : "Takeaway";
+  const saved = await saveOrder(tenantId, input.items, () => ({
+    customerName: text(input.customerName, 80) || "Walk-in customer",
+    customerPhone: text(input.customerPhone, 30),
+    customerEmail: null,
+    address: null,
+    city: null,
+    instructions: [label, note].filter(Boolean).join(" · "),
+    fulfilment: "pickup",
+    paymentMethod: input.paymentMethod === "cash" ? "cod" : "card",
+    paymentStatus: "paid",
+    status: "confirmed",
+    source: "pos",
+    deliveryFee: 0,
+  }));
+  return { orderNumber: saved.orderNumber, total: saved.total };
+}
+
+interface OrderFields {
+  customerName: string;
+  customerPhone: string;
+  customerEmail: string | null;
+  address: string | null;
+  city: string | null;
+  instructions: string | null;
+  fulfilment: "delivery" | "pickup";
+  paymentMethod: "cod" | "card" | "whatsapp";
+  paymentStatus: "unpaid" | "paid";
+  status: OrderStatus;
+  source: OrderSource;
+  deliveryFee: number;
+}
+
+/** Prices the dishes from the database and writes the order in one transaction. */
+async function saveOrder(
+  tenantId: string,
+  items: OrderInput["items"],
+  fields: (storeDeliveryFee: number) => OrderFields
+): Promise<{ id: string; orderNumber: number; token: string; total: number }> {
   const wanted = new Map<string, { quantity: number; instructions?: string }>();
-  for (const item of (Array.isArray(input.items) ? input.items : []).slice(0, 60)) {
+  for (const item of (Array.isArray(items) ? items : []).slice(0, 60)) {
     const id = String(item.productId);
     const quantity = Math.floor(Number(item.quantity));
     if (!UUID.test(id) || !(quantity >= 1 && quantity <= 99)) continue;
@@ -63,7 +142,7 @@ export async function placeOrder(tenantId: string, input: OrderInput): Promise<{
       [tenantId]
     );
     const currency = settings.rows[0]?.currency_code?.trim() || "PKR";
-    const deliveryFee = money(Number(settings.rows[0]?.delivery_fee ?? 0));
+    const f = fields(money(Number(settings.rows[0]?.delivery_fee ?? 0)));
 
     const lines = products.rows.map((p) => {
       const { quantity, instructions } = wanted.get(p.id)!;
@@ -71,14 +150,15 @@ export async function placeOrder(tenantId: string, input: OrderInput): Promise<{
       return { id: p.id, name: p.name, unit, quantity, total: money(unit * quantity), instructions };
     });
     const subtotal = money(lines.reduce((sum, l) => sum + l.total, 0));
+    const total = money(subtotal + f.deliveryFee);
 
     const order = await client.query<{ id: string; order_number: string; track_token: string }>(
       `INSERT INTO orders (tenant_id, customer_name, customer_phone, customer_email, delivery_address, delivery_city, instructions,
-                           fulfilment_type, payment_method, currency_code, subtotal, delivery_fee, total)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'delivery', $8, $9, $10, $11, $12)
+                           fulfilment_type, payment_method, payment_status, status, source, currency_code, subtotal, delivery_fee, total)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
        RETURNING id, order_number, track_token`,
-      [tenantId, name, phone, email, address, text(input.customer.city, 80) || null,
-       text(input.customer.instructions, 300) || null, input.paymentMethod, currency, subtotal, deliveryFee, money(subtotal + deliveryFee)]
+      [tenantId, f.customerName, f.customerPhone, f.customerEmail, f.address, f.city, f.instructions,
+       f.fulfilment, f.paymentMethod, f.paymentStatus, f.status, f.source, currency, subtotal, f.deliveryFee, total]
     );
     for (const line of lines) {
       await client.query(
@@ -89,8 +169,7 @@ export async function placeOrder(tenantId: string, input: OrderInput): Promise<{
     }
     await client.query("COMMIT");
     void announce(tenantId, order.rows[0].id);
-    void emailOrder(order.rows[0].id, "received");
-    return { orderNumber: Number(order.rows[0].order_number), token: order.rows[0].track_token };
+    return { id: order.rows[0].id, orderNumber: Number(order.rows[0].order_number), token: order.rows[0].track_token, total };
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});
     if (error instanceof OrderError) throw error;
@@ -105,6 +184,8 @@ export interface SaleOrder {
   id: string;
   number: number;
   status: OrderStatus;
+  source: OrderSource;
+  fulfilment: "delivery" | "pickup";
   paymentMethod: string;
   paymentStatus: string;
   customerName: string;
@@ -129,21 +210,49 @@ export interface SalesData {
   today: { revenue: number; orders: number };
   /** The last 7 days, oldest first. */
   days: { date: string; label: string; revenue: number; orders: number }[];
+  /** Revenue split between the online store and the till. */
+  channels: { source: OrderSource; revenue: number; orders: number }[];
+  /** Best selling dishes by quantity. */
+  topItems: { name: string; quantity: number; revenue: number }[];
+}
+
+export interface OrdersData {
+  symbol: string;
   orders: SaleOrder[];
 }
 
-/** What the Sales panel shows. Cancelled orders are not counted as sales. */
-export async function getSales(tenantId: string): Promise<SalesData> {
-  const [settings, orders, days] = await Promise.all([
-    pool.query<{ currency_code: string; currency_symbol: string; timezone: string }>(
-      "SELECT currency_code, currency_symbol, timezone FROM store_settings WHERE tenant_id = $1",
-      [tenantId]
-    ),
+async function currencyOf(tenantId: string) {
+  const settings = await pool.query<{ currency_code: string; currency_symbol: string }>(
+    "SELECT currency_code, currency_symbol FROM store_settings WHERE tenant_id = $1",
+    [tenantId]
+  );
+  return { currency: settings.rows[0]?.currency_code?.trim() || "PKR", symbol: settings.rows[0]?.currency_symbol || "Rs." };
+}
+
+/** The store's recent orders, newest first, for the Orders panel and the kitchen screen. */
+export async function getOrders(tenantId: string): Promise<OrdersData> {
+  const [{ symbol }, orders] = await Promise.all([
+    currencyOf(tenantId),
     pool.query(
       `SELECT o.*, COALESCE(json_agg(json_build_object('name', i.product_name, 'quantity', i.quantity, 'unitPrice', i.unit_price,
                 'lineTotal', i.line_total, 'instructions', i.instructions) ORDER BY i.product_name) FILTER (WHERE i.id IS NOT NULL), '[]') AS items
        FROM orders o LEFT JOIN order_items i ON i.order_id = o.id
        WHERE o.tenant_id = $1 GROUP BY o.id ORDER BY o.created_at DESC LIMIT 200`,
+      [tenantId]
+    ),
+  ]);
+  return { symbol, orders: orders.rows.map(toSaleOrder) };
+}
+
+/** What the Sales panel shows. Cancelled orders are not counted as sales. */
+export async function getSales(tenantId: string): Promise<SalesData> {
+  const [{ currency, symbol }, totals, days, channels, topItems] = await Promise.all([
+    currencyOf(tenantId),
+    pool.query<{ revenue: string; orders: string; waiting: string }>(
+      `SELECT COALESCE(SUM(total) FILTER (WHERE status <> 'cancelled'), 0) AS revenue,
+              COUNT(*) FILTER (WHERE status <> 'cancelled') AS orders,
+              COUNT(*) FILTER (WHERE status = 'pending') AS waiting
+       FROM orders WHERE tenant_id = $1`,
       [tenantId]
     ),
     pool.query<{ day: string; revenue: string; orders: string }>(
@@ -155,12 +264,60 @@ export async function getSales(tenantId: string): Promise<SalesData> {
        GROUP BY d.day ORDER BY d.day`,
       [tenantId]
     ),
+    pool.query<{ source: OrderSource; revenue: string; orders: string }>(
+      `SELECT source, SUM(total) AS revenue, COUNT(*) AS orders
+       FROM orders WHERE tenant_id = $1 AND status <> 'cancelled' GROUP BY source`,
+      [tenantId]
+    // Before the database is migrated there is no source column: every order then counts as online.
+    ).catch(() => pool.query<{ source: OrderSource; revenue: string; orders: string }>(
+      `SELECT 'online' AS source, SUM(total) AS revenue, COUNT(*) AS orders FROM orders WHERE tenant_id = $1 AND status <> 'cancelled'`,
+      [tenantId]
+    )),
+    pool.query<{ name: string; quantity: string; revenue: string }>(
+      `SELECT i.product_name AS name, SUM(i.quantity) AS quantity, SUM(i.line_total) AS revenue
+       FROM order_items i JOIN orders o ON o.id = i.order_id
+       WHERE o.tenant_id = $1 AND o.status <> 'cancelled'
+       GROUP BY i.product_name ORDER BY SUM(i.quantity) DESC, SUM(i.line_total) DESC LIMIT 5`,
+      [tenantId]
+    ),
   ]);
 
-  const list: SaleOrder[] = orders.rows.map((row) => ({
+  const revenue = Number(totals.rows[0]?.revenue ?? 0);
+  const orderCount = Number(totals.rows[0]?.orders ?? 0);
+  const series = days.rows.map((d) => ({
+    date: d.day,
+    label: new Date(`${d.day}T12:00:00`).toLocaleDateString("en", { weekday: "short" }),
+    revenue: Number(d.revenue),
+    orders: Number(d.orders),
+  }));
+  const today = series[series.length - 1] ?? { revenue: 0, orders: 0 };
+  const channel = (source: OrderSource) => {
+    const row = channels.rows.find((c) => c.source === source);
+    return { source, revenue: Number(row?.revenue ?? 0), orders: Number(row?.orders ?? 0) };
+  };
+
+  return {
+    currency,
+    symbol,
+    revenue,
+    orderCount,
+    average: orderCount ? revenue / orderCount : 0,
+    waiting: Number(totals.rows[0]?.waiting ?? 0),
+    today: { revenue: today.revenue, orders: today.orders },
+    days: series,
+    channels: [channel("online"), channel("pos")],
+    topItems: topItems.rows.map((t) => ({ name: t.name, quantity: Number(t.quantity), revenue: Number(t.revenue) })),
+  };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function toSaleOrder(row: any): SaleOrder {
+  return {
     id: row.id,
     number: Number(row.order_number),
     status: row.status,
+    source: row.source === "pos" ? "pos" : "online",
+    fulfilment: row.fulfilment_type === "pickup" ? "pickup" : "delivery",
     paymentMethod: row.payment_method,
     paymentStatus: row.payment_status,
     customerName: row.customer_name,
@@ -173,28 +330,6 @@ export async function getSales(tenantId: string): Promise<SalesData> {
     total: Number(row.total),
     createdAt: row.created_at.toISOString(),
     items: row.items.map((i: SaleOrder["items"][number]) => ({ ...i, unitPrice: Number(i.unitPrice), lineTotal: Number(i.lineTotal) })),
-  }));
-
-  const counted = list.filter((o) => o.status !== "cancelled");
-  const revenue = counted.reduce((sum, o) => sum + o.total, 0);
-  const series = days.rows.map((d) => ({
-    date: d.day,
-    label: new Date(`${d.day}T12:00:00`).toLocaleDateString("en", { weekday: "short" }),
-    revenue: Number(d.revenue),
-    orders: Number(d.orders),
-  }));
-  const today = series[series.length - 1] ?? { revenue: 0, orders: 0 };
-
-  return {
-    currency: settings.rows[0]?.currency_code?.trim() || "PKR",
-    symbol: settings.rows[0]?.currency_symbol || "Rs.",
-    revenue,
-    orderCount: counted.length,
-    average: counted.length ? revenue / counted.length : 0,
-    waiting: list.filter((o) => o.status === "pending").length,
-    today: { revenue: today.revenue, orders: today.orders },
-    days: series,
-    orders: list,
   };
 }
 

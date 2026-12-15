@@ -74,6 +74,11 @@ export function RestaurantMenuCustomizationView({
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
 
+  // Remove-category dialog: the category, and what happens to its dishes.
+  const [removingCategory, setRemovingCategory] = useState<string | null>(null);
+  const [removeMode, setRemoveMode] = useState<"move" | "delete">("move");
+  const [moveTarget, setMoveTarget] = useState("");
+
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
@@ -223,6 +228,36 @@ export function RestaurantMenuCustomizationView({
       setIsCategoryModalOpen(false);
     }
   };
+
+  // Remove category
+  const openRemoveCategory = (cat: string) => {
+    setError(null);
+    setRemovingCategory(cat);
+    const others = categories.filter((c) => c !== cat);
+    setRemoveMode(others.length > 0 ? "move" : "delete");
+    setMoveTarget(others[0] ?? "");
+  };
+
+  const handleRemoveCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cat = removingCategory;
+    if (busy || !cat) return;
+    const hasDishes = items.some((item) => item.category === cat);
+    if (hasDishes && removeMode === "move" && !moveTarget) return;
+    // A category is only removed once no dish uses it, so its dishes are moved or deleted in the same save.
+    const nextItems = !hasDishes
+      ? items
+      : removeMode === "move"
+        ? items.map((item) => (item.category === cat ? { ...item, category: moveTarget } : item))
+        : items.filter((item) => item.category !== cat);
+    if (await persist(nextItems, categories.filter((c) => c !== cat))) {
+      if (selectedCategory === cat) setSelectedCategory("All");
+      setRemovingCategory(null);
+    }
+  };
+
+  const removingCount = removingCategory ? items.filter((i) => i.category === removingCategory).length : 0;
+  const otherCategories = categories.filter((c) => c !== removingCategory);
 
   // Filtered items
   const filteredItems = items.filter((item) => {
@@ -405,18 +440,34 @@ export function RestaurantMenuCustomizationView({
             const count = items.filter((i) => i.category === cat).length;
             const isSelected = selectedCategory === cat;
             return (
-              <button
+              <span
                 key={cat}
-                type="button"
-                onClick={() => setSelectedCategory(cat)}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                className={`inline-flex shrink-0 items-center rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
                   isSelected
                     ? "bg-zinc-900 text-white"
                     : "bg-white border border-zinc-200 text-zinc-600 hover:bg-zinc-50"
                 }`}
               >
-                {cat} ({count})
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategory(cat)}
+                  className="py-1 pl-3 pr-1.5 cursor-pointer"
+                >
+                  {cat} ({count})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openRemoveCategory(cat)}
+                  disabled={busy}
+                  aria-label={`Remove category ${cat}`}
+                  title="Remove category"
+                  className={`mr-1 rounded p-0.5 cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                    isSelected ? "text-zinc-400 hover:bg-white/15 hover:text-white" : "text-zinc-400 hover:bg-red-50 hover:text-red-600"
+                  }`}
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
             );
           })}
         </div>
@@ -859,6 +910,114 @@ export function RestaurantMenuCustomizationView({
                   className="px-4 py-1.5 rounded-lg bg-lime-500 hover:bg-lime-400 text-black font-bold text-xs transition-colors cursor-pointer shadow-xs disabled:opacity-50"
                 >
                   {isSaving ? "Saving…" : "Create Category"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Remove Category Modal */}
+      {removingCategory && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="remove-category-title"
+            className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-5 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+              <h3 id="remove-category-title" className="text-sm font-bold text-zinc-900">
+                Remove “{removingCategory}”?
+              </h3>
+              <button
+                type="button"
+                onClick={() => setRemovingCategory(null)}
+                aria-label="Close"
+                className="text-zinc-400 hover:text-zinc-700 text-xs cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleRemoveCategory} className="space-y-4">
+              {removingCount === 0 ? (
+                <p className="text-xs text-zinc-600">
+                  This category has no dishes. It will disappear from your menu and your website.
+                </p>
+              ) : (
+                <fieldset className="space-y-2.5">
+                  <legend className="mb-2 text-xs text-zinc-600">
+                    It has {removingCount} {removingCount === 1 ? "dish" : "dishes"}. What should happen to{" "}
+                    {removingCount === 1 ? "it" : "them"}?
+                  </legend>
+                  {otherCategories.length > 0 && (
+                    <label className={`flex items-start gap-2.5 rounded-lg border p-3 text-xs cursor-pointer ${removeMode === "move" ? "border-lime-500 bg-lime-50/60" : "border-zinc-200"}`}>
+                      <input
+                        type="radio"
+                        name="remove-mode"
+                        checked={removeMode === "move"}
+                        onChange={() => setRemoveMode("move")}
+                        className="mt-0.5 accent-lime-600"
+                      />
+                      <span className="flex-1 space-y-2">
+                        <span className="block font-semibold text-zinc-900">Move them to another category</span>
+                        <select
+                          value={moveTarget}
+                          onChange={(e) => {
+                            setMoveTarget(e.target.value);
+                            setRemoveMode("move");
+                          }}
+                          aria-label="Category to move the dishes to"
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-zinc-300 text-xs text-zinc-900 focus:outline-none focus:border-lime-500"
+                        >
+                          {otherCategories.map((c) => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
+                        </select>
+                      </span>
+                    </label>
+                  )}
+                  <label className={`flex items-start gap-2.5 rounded-lg border p-3 text-xs cursor-pointer ${removeMode === "delete" ? "border-red-300 bg-red-50/60" : "border-zinc-200"}`}>
+                    <input
+                      type="radio"
+                      name="remove-mode"
+                      checked={removeMode === "delete"}
+                      onChange={() => setRemoveMode("delete")}
+                      className="mt-0.5 accent-red-600"
+                    />
+                    <span>
+                      <span className="block font-semibold text-zinc-900">Delete the dishes too</span>
+                      <span className="block text-zinc-500">Dishes on past orders stay in your order history.</span>
+                    </span>
+                  </label>
+                </fieldset>
+              )}
+
+              {error && (
+                <p role="alert" className="text-xs text-red-700">{error}</p>
+              )}
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRemovingCategory(null)}
+                  className="px-3 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  className="px-4 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold text-xs transition-colors cursor-pointer shadow-xs disabled:opacity-50"
+                >
+                  {isSaving
+                    ? "Removing…"
+                    : removingCount > 0 && removeMode === "delete"
+                      ? `Remove category and ${removingCount} ${removingCount === 1 ? "dish" : "dishes"}`
+                      : "Remove category"}
                 </button>
               </div>
             </form>

@@ -4,6 +4,7 @@ import { getSessionUser } from "@/lib/auth";
 import { getStorefrontData } from "@/storefront/data/storefrontData";
 import { Storefront } from "@/storefront/Storefront";
 import { PlatformLanding } from "@/components/platform/landing/PlatformLanding";
+import { getAvailableThemes } from "@/lib/theme/repository";
 
 interface HomePageProps {
   searchParams?: Promise<{ tenant?: string }>;
@@ -33,6 +34,10 @@ export default async function HomePage(props: HomePageProps) {
   }
 
   // 3. Otherwise, render the platform landing page.
-  const user = await getSessionUser();
-  return <PlatformLanding user={user} />;
+  const [user, themes] = await Promise.all([
+    getSessionUser(),
+    getAvailableThemes().catch(() => []),
+  ]);
+  const builtInThemes = themes.filter((theme) => !theme.origin || theme.origin === "platform");
+  return <PlatformLanding user={user} themes={builtInThemes} />;
 }
